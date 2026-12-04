@@ -2176,6 +2176,93 @@ main{padding-inline:8px!important}
  .signal-panel .candle-market-mini .analysis-grid{grid-template-columns:1fr!important}
 }
 </style>
+
+<style id="aris-clean-guide-20261204">
+/* Clean guide-free presentation. All market calculations, levels, signals and controls remain intact. */
+#engine-guide,#chart-watermark,#left-line-labels,#right-order-labels,
+#drawing-overlay .auto-fib-status,#drawing-overlay .auto-fib-anchor-label,
+#drawing-overlay .drawing-tag,#drawing-overlay .drawing-tag-text,
+.signal-panel .compact-brief-kicker,.signal-panel .candle-summary-top>span,
+.signal-panel .compact-next>span{display:none!important}
+/* Keep numeric Fib levels and Elliott wave labels: these are analysis, not help text. */
+#drawing-overlay .auto-fib-label{font-size:9px!important}
+.signal-panel .signal-card-main .entry-request-button strong small{font-size:9px!important;color:#9aacbf!important}
+.signal-panel .signal-card-main .entry-request-button:not(.active):not(.issued) strong small{display:none!important}
+.signal-panel .signal-card-main .entry-request-button:not(.active):not(.issued) strong:after{content:' · ขอเร็ว';font-size:9px;font-weight:500;color:#9aacbf}
+.signal-panel .signal-card-main .entry-request-button{border-color:#34495e!important;min-height:28px!important}
+.signal-panel .signal-card-main .entry-request-button.active{border-color:#d6ad5f!important}
+.signal-panel .signal-card-main .entry-request-button.issued{border-color:#4b8b76!important}
+.signal-panel .signal-card-main .probability-head{display:none!important}
+.signal-panel .signal-card-main .signal-card-title{margin:0 0 2px!important}
+.signal-panel .signal-card-main .probability-values{gap:6px!important;flex-wrap:wrap!important}
+.signal-panel .signal-card-main .probability-values span{display:flex;align-items:baseline;gap:4px}
+.signal-panel .signal-card-main .signal-card-direction .probability-values strong{font-size:18px!important}
+.signal-panel .signal-card-main .direction-detail{margin-top:4px!important}
+.signal-panel .signal-card-main .entry-watch{border:0!important;background:#162330!important;border-left:2px solid var(--active,#8195ac)!important}
+.signal-panel .setup-profile-compact .compact-brief-head{display:flex!important;align-items:flex-start!important;justify-content:space-between!important;gap:5px!important}
+.signal-panel .setup-profile-compact .compact-brief-head>div{flex:1;min-width:0}
+.signal-panel .setup-profile-compact .compact-brief-status{border:0!important;background:#1c2b3b!important;max-width:45%;text-align:center}
+.signal-panel .setup-profile-compact .compact-next{padding:4px 6px!important;margin:0 0 5px!important}
+.signal-panel .compact-brief-box{padding:4px 6px!important;background:transparent!important}
+.signal-panel .compact-brief-box ul{margin:0!important}
+.signal-panel .compact-brief-box li{padding-left:8px!important;margin:2px 0!important}
+.signal-panel .candle-status-summary{margin-bottom:4px!important;border-radius:4px!important}
+.signal-panel .candle-summary-top{justify-content:flex-end!important;gap:4px!important}
+.signal-panel .candle-confidence{display:flex!important;align-items:baseline!important;gap:4px!important}
+.signal-panel .candle-patterns{margin-bottom:4px!important}
+.signal-panel .candle-fib-summary,.signal-panel .candle-lock{margin:4px 0!important}
+.signal-panel .candle-market-mini{margin-top:5px!important;padding-top:5px!important}
+.signal-panel .candle-market-mini .analysis-grid>div{padding:3px 4px!important}
+.signal-panel .v3-check-card{border-radius:3px!important}
+.signal-panel .v3-check-grid{gap:4px!important}
+.signal-panel .v3-check-card .v3-check-reason{color:#a0b2c6!important}
+.signal-panel .elliott-panel p{margin:3px 0!important}
+#chart-toolbar #situation-analysis-open{font-size:10px!important}
+#chart-toolbar #market-symbol-select{font-size:10px!important}
+#chart-toolbar .toolbar-more-popover button,#chart-toolbar .drawing-tools-popover button{font-size:11px!important;min-height:30px!important;padding:4px 7px!important}
+#chart-toolbar .toolbar-more-popover .engine-version-picker{min-width:0!important}
+#chart-toolbar .toolbar-more-popover select{font-size:11px!important}
+#chart-toolbar .analysis-tf-control>span{display:block!important;font-size:9px!important;color:#9aacbf!important}
+#chart-toolbar .analysis-tf-control{gap:2px!important}
+#chart-toolbar .analysis-tf-control select:focus-visible,#chart-toolbar #market-symbol-select:focus-visible{outline:1px solid #44dfb5!important;outline-offset:1px}
+.chart-meta{padding:4px 7px!important;gap:5px!important;min-height:0!important}
+.chart-meta .ohlc{font-size:10px!important;line-height:1.3!important}
+.chart-meta .liq-maps-title{font-size:10px!important}
+.chart-meta :is(.liq-model-note,.liq-heatmap-note){font-size:10px!important;line-height:1.35!important}
+.chart-meta .liq-heatmap-toggle{font-size:10px!important;min-height:24px!important;padding:2px 6px!important}
+.prediction-log .history-actions{gap:4px!important}
+.prediction-log .history-actions button,.prediction-log .history-actions select{font-size:10px!important;min-height:26px!important;padding:3px 6px!important;border-radius:4px!important}
+.prediction-log .detail-button{font-size:10px!important;min-height:25px!important;padding:3px 6px!important}
+#situation-analysis-dialog :is(.sit-head,.sit-card,.sit-scenario,.sit-summary,.sit-kpi,.sit-check){border-radius:5px!important;box-shadow:none!important}
+#situation-analysis-dialog .sit-head{padding:8px 10px!important}
+#situation-analysis-dialog .sit-head h2{font-size:16px!important}
+#situation-analysis-dialog .sit-kicker{display:none!important}
+#situation-analysis-dialog .sit-body{padding:8px!important;gap:6px!important}
+#situation-analysis-dialog :is(.sit-card,.sit-scenario,.sit-summary,.sit-kpi){padding:7px!important}
+#situation-analysis-dialog :is(.sit-head-meta,.sit-note,.sit-line,.sit-metric-row,.sit-check,.sit-watch,.sit-scenario p,.sit-scenario small,.sit-summary p,.sit-details summary,.sit-kpi span,.sit-prob span,.sit-state small){font-size:11px!important;line-height:1.4!important}
+#situation-analysis-dialog :is(.sit-card h3,.sit-summary h3,.sit-scenario h4){font-size:12px!important;margin-bottom:4px!important}
+#situation-analysis-dialog .sit-line{padding-bottom:3px!important}
+#situation-analysis-dialog :is(.sit-grid-2,.sit-hero,.sit-scenarios,.sit-kpis,.sit-list){gap:5px!important}
+@media(max-width:700px){
+ #chart-toolbar .analysis-tf-control>span{display:none!important}
+ #chart-toolbar #situation-analysis-open,#chart-toolbar #market-symbol-select{font-size:8px!important}
+ #chart-toolbar #situation-analysis-open{padding-inline:2px!important}
+}
+@media(max-width:560px){
+ .signal-panel>.signal-card-main{display:grid!important;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)!important;column-gap:6px!important;align-items:start!important}
+ .signal-panel .signal-card-main .main-signal-divider{display:none!important}
+ .signal-panel .signal-card-main .signal-card-direction{border-left:1px solid #2a394a!important;padding-left:6px!important;min-width:0!important}
+ .signal-panel .signal-card-main .signal-card-entry{min-width:0!important}
+ .signal-panel .signal-card-main .v3-check-grid{grid-template-columns:1fr!important}
+ .signal-panel .setup-profile-compact .compact-brief-head{flex-wrap:wrap!important}
+ .signal-panel .setup-profile-compact .compact-brief-status{max-width:100%!important}
+}
+@media(max-width:360px){
+ .signal-panel>.signal-card-main{grid-template-columns:minmax(0,1fr)!important}
+ .signal-panel .signal-card-main .signal-card-direction{border-left:0!important;border-top:1px solid #2a394a!important;padding:5px 0 0!important}
+ .signal-panel .signal-card-main .v3-check-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+</style>
 </head>
 <body data-feed="syncing" class="toolbar-floating">
 <header class="app-header">
