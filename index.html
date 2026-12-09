@@ -4785,10 +4785,12 @@ root.ArisV1Engine={version:CFG.version,BIAS_WEIGHTS,arisBias,arisRegimeRaw,timin
   document.addEventListener('elliott-redraw',()=>renderDrawingOverlay());
   document.addEventListener('elliott-export',()=>{if(engine.elliott)downloadText(JSON.stringify({evaluation:engine.elliott.report(),state:engine.elliott.serialize()},null,2),'ARIS-3.3-Elliott-'+Date.now()+'.json','application/json');});
   function renderDrawingOverlay(){
-   state.heatmap?.render();
-   state.estimatedHeatmap?.render();
-   cancelAnimationFrame(drawingRenderFrame);
+   // All overlay callers share one animation frame, including both heatmaps.
+   if(drawingRenderFrame)return;
    drawingRenderFrame=requestAnimationFrame(()=>{
+    drawingRenderFrame=0;
+    state.heatmap?.render();
+    state.estimatedHeatmap?.render();
     const svg=$('drawing-overlay');if(!svg||!state.chartReady)return;
     const rect=svg.getBoundingClientRect(),w=Math.max(1,rect.width),h=Math.max(1,rect.height);svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
     const ns='http://www.w3.org/2000/svg';
@@ -7425,8 +7427,25 @@ function openReport(){
     const r=rsiPoints(arr),rv=r.at(-1);if(rv){state.rsiSeries.update(rv);state.rsiUpper.update({time:rv.time,value:70});state.rsiLower.update({time:rv.time,value:30});}
     const m=macdPoints(arr),mv=m.macd.at(-1),sv=m.signal.at(-1),hv=m.hist.at(-1);if(mv)state.macdSeries.update(mv);if(sv)state.macdSignalSeries.update(sv);if(hv)state.macdHistSeries.update(hv);
   }
-  function renderChart(fit=false){if(!state.chartReady)makeChart();const arr=state.bars[state.selectedTf];if(!arr.length)return;state.candleSeries.setData(arr.map(b=>({time:b.time,open:b.open,high:b.high,low:b.low,close:b.close})));state.emaFast.setData(emaPoints(arr,8));state.emaSlow.setData(emaPoints(arr,21));setIndicatorData(arr);rangeStats();const b=arr.at(-1);$('ohlc').textContent=`O ${money(b.open)}   H ${money(b.high)}   L ${money(b.low)}   C ${money(b.close)}`;if(fit)state.chart.timeScale().fitContent();requestAnimationFrame(renderDrawingOverlay);}
-  function updateChartBar(b){if(!state.chartReady)return;state.candleSeries.update({time:b.time,open:b.open,high:b.high,low:b.low,close:b.close});const a=state.bars[state.selectedTf];state.emaFast.update(emaPoints(a,8).at(-1));state.emaSlow.update(emaPoints(a,21).at(-1));updateIndicators(a);$('ohlc').textContent=`O ${money(b.open)} H ${money(b.high)} L ${money(b.low)} C ${money(b.close)}`;rangeStats();requestAnimationFrame(renderDrawingOverlay);}
+  // Market ingestion and signal evaluation stay synchronous; only chart paint is batched.
+  let chartUpdateTimer=0,lastChartBarTime=null,lastChartTf=null;
+  const CHART_PAINT_INTERVAL_MS=100;
+  function renderChart(fit=false){clearTimeout(chartUpdateTimer);chartUpdateTimer=0;if(!state.chartReady)makeChart();const arr=state.bars[state.selectedTf];if(!arr.length)return;state.candleSeries.setData(arr.map(b=>({time:b.time,open:b.open,high:b.high,low:b.low,close:b.close})));state.emaFast.setData(emaPoints(arr,8));state.emaSlow.setData(emaPoints(arr,21));setIndicatorData(arr);rangeStats();const b=arr.at(-1);lastChartBarTime=b.time;lastChartTf=state.selectedTf;$('ohlc').textContent=`O ${money(b.open)}   H ${money(b.high)}   L ${money(b.low)}   C ${money(b.close)}`;if(fit)state.chart.timeScale().fitContent();renderDrawingOverlay();}
+  function updateChartBar(b){
+   if(!state.chartReady||chartUpdateTimer)return;
+   chartUpdateTimer=setTimeout(()=>{
+    chartUpdateTimer=0;
+    if(!state.chartReady)return;
+    const a=state.bars[state.selectedTf],latest=a?.at(-1);
+    if(!latest)return;
+    // Rebuild at a candle boundary or TF change so no closed candle is skipped.
+    if(lastChartTf!==state.selectedTf||lastChartBarTime!==latest.time){
+     renderChart(false);return;
+    }
+    paintChartBar(latest);
+   },CHART_PAINT_INTERVAL_MS);
+  }
+  function paintChartBar(b){if(!state.chartReady)return;state.candleSeries.update({time:b.time,open:b.open,high:b.high,low:b.low,close:b.close});const a=state.bars[state.selectedTf];state.emaFast.update(emaPoints(a,8).at(-1));state.emaSlow.update(emaPoints(a,21).at(-1));updateIndicators(a);$('ohlc').textContent=`O ${money(b.open)} H ${money(b.high)} L ${money(b.low)} C ${money(b.close)}`;rangeStats();renderDrawingOverlay();}
   function rangeStats(){const arr=state.bars[state.selectedTf];if(!arr.length)return;$('high-price').textContent=money(Math.max(...arr.map(b=>b.high)));$('low-price').textContent=money(Math.min(...arr.map(b=>b.low)));}
 
   function createIndicatorPanes(){
