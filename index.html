@@ -2539,6 +2539,48 @@ body.toolbar-floating #chart-toolbar,#chart-toolbar{display:flex!important;align
 }
 @media(max-width:360px){#chart-toolbar>#indicator-toggle{font-size:8px!important}#chart-toolbar>.analysis-tf-control>span{font-size:9px!important}}
 </style>
+<style id="aris-dock-single-row-20261210">
+/* True horizontal dock: icon, caption and value are inline, never stacked. */
+:root{--aris-dock-reserve:65px}
+#chart-toolbar-slot{width:min(660px,calc(100vw - 16px))!important;max-width:calc(100vw - 16px)!important;bottom:calc(9px + env(safe-area-inset-bottom,0px))!important}
+body.toolbar-floating #chart-toolbar,#chart-toolbar{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:space-between!important;gap:3px!important;padding:4px!important;height:44px!important;min-height:44px!important;max-height:44px!important;border-radius:15px!important}
+#chart-toolbar>.analysis-tf-control,#chart-toolbar>.toolbar-main-button,#chart-toolbar>.drawing-tools>summary,#chart-toolbar>.toolbar-more>summary{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:center!important;gap:5px!important;height:34px!important;min-height:34px!important;max-height:34px!important;border-radius:10px!important;padding:0 5px!important;white-space:nowrap!important;line-height:1!important}
+#chart-toolbar>.analysis-tf-control,#chart-toolbar>.toolbar-main-button,#chart-toolbar>.drawing-tools,#chart-toolbar>.toolbar-more{height:34px!important;min-height:34px!important;max-height:34px!important;width:auto!important;min-width:0!important;margin:0!important;flex:1 1 0!important}
+#chart-toolbar>.analysis-tf-control{flex:1.35 1 0!important}
+#chart-toolbar>.analysis-tf-control>span{display:inline!important;flex:none!important;font-size:11px!important;white-space:nowrap!important}
+#chart-toolbar>.analysis-tf-control select{flex:0 1 auto!important;width:49px!important;min-width:0!important;max-width:100%!important;height:28px!important;min-height:28px!important;font-size:13px!important;line-height:28px!important;padding:0 13px 0 5px!important}
+#chart-toolbar>.analysis-tf-control:nth-of-type(3){border-radius:10px!important;border-right:1px solid #ffffff12!important}
+#chart-toolbar>.toolbar-main-button{font-size:11px!important}
+#chart-toolbar>.toolbar-main-button::before,#chart-toolbar>.drawing-tools>summary::before,#chart-toolbar>.toolbar-more>summary::before{width:16px!important;height:16px!important;flex:none!important}
+#chart-toolbar>.drawing-tools>summary,#chart-toolbar>.toolbar-more>summary{font-size:0!important}
+#chart-toolbar>.drawing-tools>summary::after,#chart-toolbar>.toolbar-more>summary::after{font-size:11px!important;white-space:nowrap!important}
+#chart-toolbar>.toolbar-more{flex:.65 1 0!important}
+#chart-toolbar>.toolbar-more>summary::after{display:none!important;content:none!important}
+#chart-toolbar :is(.drawing-tools-popover,.toolbar-more-popover){bottom:calc(100% + 8px)!important;top:auto!important}
+@media(max-width:560px){
+ #chart-toolbar-slot{width:calc(100vw - 12px)!important;max-width:calc(100vw - 12px)!important;bottom:calc(6px + env(safe-area-inset-bottom,0px))!important}
+ body.toolbar-floating #chart-toolbar,#chart-toolbar{gap:2px!important;padding:3px!important;border-radius:13px!important}
+ #chart-toolbar>.analysis-tf-control,#chart-toolbar>.toolbar-main-button,#chart-toolbar>.drawing-tools>summary,#chart-toolbar>.toolbar-more>summary{gap:2px!important;padding:0 2px!important}
+ #chart-toolbar>.analysis-tf-control{flex:1.5 1 0!important}
+ #chart-toolbar>.analysis-tf-control>span{font-size:10px!important}
+ #chart-toolbar>.analysis-tf-control select{width:39px!important;font-size:12px!important;padding:0 9px 0 3px!important;background-position:right 2px center!important}
+ #chart-toolbar>.toolbar-main-button{font-size:10px!important}
+ #chart-toolbar>#indicator-toggle{font-size:9px!important;letter-spacing:-.2px!important}
+ #chart-toolbar>.toolbar-main-button::before{display:none!important;content:none!important}
+ #chart-toolbar>.drawing-tools,#chart-toolbar>.toolbar-more{flex:0 0 32px!important}
+ #chart-toolbar>.drawing-tools>summary::after{display:none!important;content:none!important}
+ #chart-toolbar>.drawing-tools>summary::before,#chart-toolbar>.toolbar-more>summary::before{width:18px!important;height:18px!important}
+}
+@media(max-width:370px){
+ #chart-toolbar>.analysis-tf-control{flex:1.65 1 0!important}
+ #chart-toolbar>.analysis-tf-control>span{font-size:9px!important}
+ #chart-toolbar>.analysis-tf-control select{width:34px!important;font-size:11px!important;padding-left:2px!important}
+ #chart-toolbar>.toolbar-main-button{font-size:0!important}
+ #chart-toolbar>#indicator-toggle{font-size:0!important}
+ #chart-toolbar>.toolbar-main-button::before{content:""!important;display:block!important;width:17px!important;height:17px!important}
+ #chart-toolbar>.drawing-tools,#chart-toolbar>.toolbar-more{flex-basis:28px!important}
+}
+</style>
 </head>
 <body data-feed="syncing" class="toolbar-floating">
 <header class="app-header">
