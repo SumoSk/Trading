@@ -2415,26 +2415,31 @@ body.toolbar-floating #chart-toolbar,#chart-toolbar{position:relative!important;
  .chart-meta{gap:5px 9px!important}
 }
 </style>
+
+<style id="aris-floating-bottom-dock-20261210">
+/* Floating bottom dock, mounted directly under body to avoid chart clipping. */
+:root{--aris-dock-reserve:72px}
+main{padding-bottom:calc(var(--aris-dock-reserve) + env(safe-area-inset-bottom,0px))!important}
+#chart-toolbar-slot{position:fixed!important;top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;left:0!important;right:0!important;margin:0 auto!important;width:max-content!important;max-width:calc(100% - 16px)!important;min-height:0!important;display:block!important;z-index:200!important;background:transparent!important;border:0!important;padding:0!important;overflow:visible!important}
+body.toolbar-floating #chart-toolbar,#chart-toolbar{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;max-width:100%!important;min-height:44px!important;height:auto!important;gap:5px!important;flex-wrap:wrap!important;justify-content:center!important;padding:6px 8px!important;border:1px solid #344758!important;border-radius:12px!important;background:#101820!important;box-shadow:0 5px 18px #0007!important;overflow:visible!important;backdrop-filter:none!important}
+#chart-toolbar :is(.drawing-tools,.toolbar-more){position:static!important}
+#chart-toolbar :is(.drawing-tools-popover,.toolbar-more-popover){position:absolute!important;top:auto!important;bottom:calc(100% + 8px)!important;right:0!important;left:auto!important;max-width:calc(100vw - 20px)!important;max-height:min(60vh,440px)!important;overflow:auto!important;z-index:220!important}
+#chart-toolbar :is(.toolbar-more-popover,.drawing-tools-popover){overscroll-behavior:contain}
+@media(max-width:700px){
+ :root{--aris-dock-reserve:116px}
+ #chart-toolbar-slot{max-width:calc(100% - 12px)!important;bottom:calc(6px + env(safe-area-inset-bottom,0px))!important}
+ body.toolbar-floating #chart-toolbar,#chart-toolbar{padding:5px!important;gap:4px!important}
+ #chart-toolbar :is(.drawing-tools-popover,.toolbar-more-popover){max-height:min(55vh,400px)!important}
+}
+@media(max-width:360px){:root{--aris-dock-reserve:154px}}
+</style>
 </head>
 <body data-feed="syncing" class="toolbar-floating">
 <header class="app-header">
   <div class="brand"><span class="brand-icon">E<span>↗</span></span><span>EVENT<span class="brand-sub" id="brand-market-sub">ระบบวิเคราะห์ BTC</span></span></div>
     <div class="mode" id="mode">ข้อมูลจริง · กำลังโหลด</div>
 </header>
-<main>
-<section class="market-strip">
-  <div class="market-name"><span class="coin" id="market-icon">₿</span><div><h1><b id="market-base">BTC</b> <span>/ USDT</span></h1><p>BINANCE FUTURES</p></div></div>
-  <div class="quote"><strong id="last-price">—</strong><span>USDT</span></div>
-  <div class="market-stat"><span>สูงสุด</span><b id="high-price">—</b></div>
-  <div class="market-stat"><span>ต่ำสุด</span><b id="low-price">—</b></div>
-  <div class="market-status"><span class="status-dot"></span><span><span id="connection-text">กำลังโหลดแท่งเทียน</span><small id="connection-time">รอข้อมูลใหม่</small></span></div><button id="reconnect" class="quiet reconnect-mini">เชื่อมใหม่</button>
-</section>
-<div id="fatal" class="fatal" hidden></div>
-<div class="work-area" id="work-area">
-<section class="chart-card">
-  <div id="feed-banner" class="feed-banner" role="status">กำลังโหลดข้อมูลจริงจาก Binance</div>
-  <div class="chart-wrap"><div id="chart"></div><canvas id="estimated-liq-canvas" aria-hidden="true"></canvas><canvas id="liq-heatmap-canvas" aria-hidden="true"></canvas><svg id="drawing-overlay" class="drawing-overlay" aria-label="พื้นที่ตีเส้นบนกราฟ"></svg><div id="left-line-labels" class="left-line-labels" aria-hidden="true"></div><div id="right-order-labels" class="right-order-labels" aria-hidden="true"></div><div class="chart-watermark" id="chart-watermark" aria-hidden="true">BTC<span>EVENT SIGNALS</span></div></div>
-    <div class="chart-toolbar-slot" id="chart-toolbar-slot">
+  <div class="chart-toolbar-slot" id="chart-toolbar-slot">
     <div class="chart-toolbar" id="chart-toolbar">
       <div class="timeframes" aria-label="ช่วงแท่งเทียน"><button data-tf="1m" aria-pressed="true">1m</button><button data-tf="5m" aria-pressed="false">5m</button><button data-tf="10m" aria-pressed="false">10m</button><button data-tf="15m" aria-pressed="false">15m</button><button data-tf="1h" aria-pressed="false">1h</button><button data-tf="4h" aria-pressed="false">4h</button><button data-tf="1d" aria-pressed="false">1D</button><button data-tf="1w" aria-pressed="false">1W</button></div>
       <div class="analysis-tf-control chart-tf-control" title="เลือกไทม์เฟรมของกราฟ">
@@ -2490,7 +2495,20 @@ body.toolbar-floating #chart-toolbar,#chart-toolbar{position:relative!important;
       </details>
     </div>
   </div>
-  <div class="chart-meta"><span><span id="chart-symbol">BTCUSDT</span> <b id="tf-label">1 นาที</b></span><span id="ohlc" class="ohlc">กำลังโหลดข้อมูล</span><div class="liq-maps-toolbar" role="group" aria-label="เลือกการแสดงแผนที่ Liquidation"><span class="liq-maps-title">Liquidation · Binance</span><div class="liq-heatmap-control"><button type="button" id="estimated-liq-toggle" class="liq-heatmap-toggle" aria-pressed="true" title="แบบจำลองจาก OI ที่เพิ่มและราคาแท่ง 5 นาที โดยสมมติ Leverage 10/20/50/100 เท่า ไม่ใช่ข้อมูลสถานะที่เปิดจริง">ประมาณการ <b>เปิด</b></button></div><div class="liq-heatmap-control"><button type="button" id="liq-heatmap-toggle" class="liq-heatmap-toggle" aria-pressed="true" title="Binance forceOrder: การล้างพอร์ตที่เกิดขึ้นแล้วเท่านั้น">เกิดขึ้นแล้ว <b>เปิด</b></button></div></div><div class="liq-model-note" id="estimated-liq-status" role="status" title="แถบเป็นแรงกระจุกสัมพัทธ์จากสถานการณ์สมมติ ไม่ใช่ตัวเลข USD หรือราคาล้างพอร์ตจริง">ประมาณการ: กำลังเตรียมข้อมูล</div><div class="liq-heatmap-note" id="liq-heatmap-note" title="Binance forceOrder ส่งเพียงบางสแนปช็อต ไม่ครอบคลุมทุกเหตุการณ์">รอการล้างพอร์ตจริงจาก Binance</div></div>
+<main>
+<section class="market-strip">
+  <div class="market-name"><span class="coin" id="market-icon">₿</span><div><h1><b id="market-base">BTC</b> <span>/ USDT</span></h1><p>BINANCE FUTURES</p></div></div>
+  <div class="quote"><strong id="last-price">—</strong><span>USDT</span></div>
+  <div class="market-stat"><span>สูงสุด</span><b id="high-price">—</b></div>
+  <div class="market-stat"><span>ต่ำสุด</span><b id="low-price">—</b></div>
+  <div class="market-status"><span class="status-dot"></span><span><span id="connection-text">กำลังโหลดแท่งเทียน</span><small id="connection-time">รอข้อมูลใหม่</small></span></div><button id="reconnect" class="quiet reconnect-mini">เชื่อมใหม่</button>
+</section>
+<div id="fatal" class="fatal" hidden></div>
+<div class="work-area" id="work-area">
+<section class="chart-card">
+  <div id="feed-banner" class="feed-banner" role="status">กำลังโหลดข้อมูลจริงจาก Binance</div>
+  <div class="chart-wrap"><div id="chart"></div><canvas id="estimated-liq-canvas" aria-hidden="true"></canvas><canvas id="liq-heatmap-canvas" aria-hidden="true"></canvas><svg id="drawing-overlay" class="drawing-overlay" aria-label="พื้นที่ตีเส้นบนกราฟ"></svg><div id="left-line-labels" class="left-line-labels" aria-hidden="true"></div><div id="right-order-labels" class="right-order-labels" aria-hidden="true"></div><div class="chart-watermark" id="chart-watermark" aria-hidden="true">BTC<span>EVENT SIGNALS</span></div></div>
+    <div class="chart-meta"><span><span id="chart-symbol">BTCUSDT</span> <b id="tf-label">1 นาที</b></span><span id="ohlc" class="ohlc">กำลังโหลดข้อมูล</span><div class="liq-maps-toolbar" role="group" aria-label="เลือกการแสดงแผนที่ Liquidation"><span class="liq-maps-title">Liquidation · Binance</span><div class="liq-heatmap-control"><button type="button" id="estimated-liq-toggle" class="liq-heatmap-toggle" aria-pressed="true" title="แบบจำลองจาก OI ที่เพิ่มและราคาแท่ง 5 นาที โดยสมมติ Leverage 10/20/50/100 เท่า ไม่ใช่ข้อมูลสถานะที่เปิดจริง">ประมาณการ <b>เปิด</b></button></div><div class="liq-heatmap-control"><button type="button" id="liq-heatmap-toggle" class="liq-heatmap-toggle" aria-pressed="true" title="Binance forceOrder: การล้างพอร์ตที่เกิดขึ้นแล้วเท่านั้น">เกิดขึ้นแล้ว <b>เปิด</b></button></div></div><div class="liq-model-note" id="estimated-liq-status" role="status" title="แถบเป็นแรงกระจุกสัมพัทธ์จากสถานการณ์สมมติ ไม่ใช่ตัวเลข USD หรือราคาล้างพอร์ตจริง">ประมาณการ: กำลังเตรียมข้อมูล</div><div class="liq-heatmap-note" id="liq-heatmap-note" title="Binance forceOrder ส่งเพียงบางสแนปช็อต ไม่ครอบคลุมทุกเหตุการณ์">รอการล้างพอร์ตจริงจาก Binance</div></div>
 <span id="zone-legend" hidden></span>
 </section>
 <aside class="signal-panel wait" id="signal-panel">
