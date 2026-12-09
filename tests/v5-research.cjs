@@ -1,0 +1,22 @@
+const api=require('../v5-research.js');
+const checks=(function runTests(api){
+ const ts=1800000000000, price=1000, bars=Array.from({length:36},(_,i)=>{const c=price+(i-35)*.65;return {time:Math.floor(ts/60000)*60-(36-i)*60,open:c-.3,high:c+.5,low:c-.5,close:c,closed:true}});
+ const tape=(t)=>Array.from({length:191},(_,i)=>({ts:t/1000-190+i,notional:100,signed:12}));
+ const x=(t=ts)=>({ts:t,price,bars,tape:tape(t),fresh:true,timeframe:"1m",symbol:"BTCUSDT"});
+ const checks=[];const check=(name,ok)=>{if(!ok)throw Error(name);checks.push(name);};
+ check("short coverage blocked",api.assess({...x(),tape:tape(ts).slice(-6)}).direction===null);
+ check("stale blocked",api.assess({...x(),fresh:false}).direction===null);
+ check("future bar ignored",JSON.stringify(api.assess(x()))===JSON.stringify(api.assess({...x(),bars:[...bars,{...bars.at(-1),time:ts/1000+60,close:999999,high:999999}]})));
+ check("flow gaps blocked",api.readFlow(tape(ts).filter(q=>q.ts<ts/1000-80||q.ts>ts/1000-55),ts)===null);
+ check("disjoint windows",api.readFlow(tape(ts),ts).map(q=>q.n).join(",")==="15,45,120");
+ check("trend hypothesis",api.assess(x()).direction==="HIGH");
+ const o=new api.Observer();
+ check("no instant issue",!o.observe(x()).issued);
+ for(let i=1;i<15;i++)check("no premature issue "+i,!o.observe(x(ts+i*1000)).issued);
+ const issued=o.observe(x(ts+15000)).issued;check("15s issue",!!issued);
+ check("no overlap",!o.observe(x(ts+16000)).issued);
+ o.settle(issued.expiresAt-1000,1001);o.settle(issued.expiresAt+100,1002);check("exact horizon outcome",o.summary().correct===1);
+ const gap=new api.Observer();gap.observe(x());gap.observe(x(ts+15000));check("confirmation reset on gap",gap.rows.length===0);
+ const reload=new api.Observer([{...issued,result:"pending"}]);check("reload pending marked missing",reload.summary().missing===1);
+ return checks;
+})(api);console.log('ARIS 5: '+checks.length+' synthetic checks passed');

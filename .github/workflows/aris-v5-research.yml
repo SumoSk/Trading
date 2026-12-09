@@ -1,0 +1,17 @@
+name: ARIS 5 research smoke
+on:
+  push:
+    branches: [main]
+    paths: ['v5-research.js','v5-shadow-ui.js','tests/v5-research.cjs','.github/workflows/aris-v5-research.yml','index.html']
+  pull_request:
+    paths: ['v5-research.js','v5-shadow-ui.js','tests/v5-research.cjs','.github/workflows/aris-v5-research.yml','index.html']
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/v5-research.cjs
+      - run: node --check v5-shadow-ui.js

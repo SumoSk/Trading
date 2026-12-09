@@ -4787,6 +4787,8 @@ root.ArisV1Engine={version:CFG.version,BIAS_WEIGHTS,arisBias,arisRegimeRaw,timin
 <script src="training-engine-registry.js?v=20261010-r9-confirmed-entry"></script>
 <script src="replay-engine.js?v=20261010-r9-confirmed-entry"></script>
 <script src="training-analytics.js?v=20261001-r1"></script>\n<script src="10-candle-challenge.js?v=20261003-r10"></script>\n<script src="training-lab.js?v=20261004-r18"></script>\n<script src="training-validation.js?v=20261010-r9-confirmed-entry"></script>
+<script src="v5-research.js?v=20261210-r1"></script>
+<script src="v5-shadow-ui.js?v=20261210-r1"></script>
 <script src="liquidation-heatmap.js?v=20261210-clean"></script>
 <script src="estimated-liquidation.js?v=20261210-clean"></script>
 <script>
@@ -7293,6 +7295,7 @@ function openReport(){
     depthImbalance:depth.imbalance,micropriceBias:depth.micropriceBias,spreadBps:depth.spreadBps,
     liquidationSigned60s:liq.signed60s,liquidationSigned180s:liq.signed180s,liquidationEvents60s:liq.events60s,liquidationEvents180s:liq.events180s};
    const fresh=data.fresh;
+   try{globalThis.ArisV5Shadow?.observe({symbol:SYMBOL,timeframe:tf,ts:q.ts*1000,price:q.price,bars,tape:state.tradeTape,fresh});}catch(err){console.warn("ARIS5 shadow",err);}
    const aEngine=analysisEngine(tf),before=aEngine.audit.length;
    let v=aEngine.step({symbol:SYMBOL,timeframe:tf,timeframeSeconds:TF_SECONDS[tf]||60,ts:q.ts*1000,id:q.id,price:q.price,bars,five:state.bars['5m'],fifteen:state.bars['15m'],flow,coverage,book,bookValid:valid,micro,fresh,current,expedite:CFG.version==='ARIS-2.0.0'&&tf==='1m'&&!!state.expediteFive?.active,horizonBars:ANALYSIS_HORIZON_BARS[tf]||1});
    if(data.sourceFallback)v.reason='แสดงแท่ง Spot สำรองของ '+tf+' เท่านั้น — พักการประเมินจนโหลด Futures ได้ครบ';
@@ -7605,7 +7608,7 @@ function openReport(){
   function ingest(data){
     const e=data.e,nowSec=Date.now()/1000;
     if(e==='aggTrade'){
-      const price=+data.p,qty=+data.q,ts=Number(data.T)/1000;if(!(price>0&&qty>0))return;if(state.quote&&Number(data.a)<=state.quote.id)return;state.quote={price,ts,id:Number(data.a)};updateLazyBars(price,ts,qty);if(state.orderHistoryRecoveryBusy)engine.captureTrade({ts:ts*1000,price});else if(engine.settle({ts:ts*1000,price})) {persist(true);drawHistory();}if(candleSettle(ts*1000,price))renderCandleBehavior(state.candleView);
+      const price=+data.p,qty=+data.q,ts=Number(data.T)/1000;if(!(price>0&&qty>0))return;if(state.quote&&Number(data.a)<=state.quote.id)return;state.quote={price,ts,id:Number(data.a)};try{globalThis.ArisV5Shadow?.settle(SYMBOL,ts*1000,price);}catch(err){console.warn("ARIS5 settle",err);}updateLazyBars(price,ts,qty);if(state.orderHistoryRecoveryBusy)engine.captureTrade({ts:ts*1000,price});else if(engine.settle({ts:ts*1000,price})) {persist(true);drawHistory();}if(candleSettle(ts*1000,price))renderCandleBehavior(state.candleView);
       const notional=price*qty,signed=data.m?-notional:notional;state.tradeTape.push({ts,signed,notional});const cutoff=ts-300;while(state.tradeTape.length&&state.tradeTape[0].ts<cutoff)state.tradeTape.shift();
       $('last-price').textContent=money(price);$('connection-time').textContent='ซื้อขายล่าสุด '+clockMs(Number(data.T));analyseNow();return;
     }
@@ -7682,7 +7685,7 @@ function openReport(){
     ws.onerror=()=>statusView('stale','WebSocket มีปัญหา กำลังเชื่อมต่อใหม่');
     ws.onclose=()=>{if(state.socket!==ws)return;state.booted=false;engine.reset('การเชื่อมต่อขาด',Date.now());if(!state.stableLowerUiReady){$('strong-banner').hidden=true;$('signal-title').textContent='พักสัญญาณ';}statusView('offline','การเชื่อมต่อขาด กำลังลองใหม่');const delay=Math.min(30000,1500*2**Math.min(state.reconnectCount++,4));state.reconnectTimer=setTimeout(connect,delay);};
   }
-  function statusView(s,msg=''){if(s!=='live'){const unavailableDirection={available:false,reason:msg||'กำลังเชื่อมต่อข้อมูลสด'};state.continuousView=unavailableDirection;state.candleView={available:false,direction:'WAIT',reason:msg||'รอข้อมูล Futures สด'};if(!state.stableLowerUiReady){renderDirection(unavailableDirection);renderCandleBehavior(state.candleView);}}document.body.dataset.feed=s;$('mode').textContent=s==='live'?'● ข้อมูลจริง':'ข้อมูลจริง · '+({connecting:'กำลังเชื่อม',syncing:'กำลังโหลด',stale:'ข้อมูลล่าช้า',offline:'ขาดการเชื่อมต่อ'}[s]||s);$('connection-text').textContent=s==='live'?'เชื่อมต่อ Binance แล้ว':({connecting:'กำลังเชื่อม Binance',syncing:'กำลังโหลดแท่งเทียน',stale:'ข้อมูลล่าช้า',offline:'การเชื่อมต่อขาด'}[s]||s);$('feed-banner').hidden=s==='live';$('feed-banner').textContent=(msg||'กำลังเชื่อมต่อข้อมูลตลาด')+(s!=='live'&&state.stableLowerUiReady?' · คงข้อมูลล่าสุดด้านล่างไว้จนข้อมูลสดกลับมา':'');}
+  function statusView(s,msg=''){if(s!=='live'){try{globalThis.ArisV5Shadow?.reset(msg);}catch(err){console.warn('ARIS5 reset',err);}const unavailableDirection={available:false,reason:msg||'กำลังเชื่อมต่อข้อมูลสด'};state.continuousView=unavailableDirection;state.candleView={available:false,direction:'WAIT',reason:msg||'รอข้อมูล Futures สด'};if(!state.stableLowerUiReady){renderDirection(unavailableDirection);renderCandleBehavior(state.candleView);}}document.body.dataset.feed=s;$('mode').textContent=s==='live'?'● ข้อมูลจริง':'ข้อมูลจริง · '+({connecting:'กำลังเชื่อม',syncing:'กำลังโหลด',stale:'ข้อมูลล่าช้า',offline:'ขาดการเชื่อมต่อ'}[s]||s);$('connection-text').textContent=s==='live'?'เชื่อมต่อ Binance แล้ว':({connecting:'กำลังเชื่อม Binance',syncing:'กำลังโหลดแท่งเทียน',stale:'ข้อมูลล่าช้า',offline:'การเชื่อมต่อขาด'}[s]||s);$('feed-banner').hidden=s==='live';$('feed-banner').textContent=(msg||'กำลังเชื่อมต่อข้อมูลตลาด')+(s!=='live'&&state.stableLowerUiReady?' · คงข้อมูลล่าสุดด้านล่างไว้จนข้อมูลสดกลับมา':'');}
 
   function makeChart(){
     const L=window.LightweightCharts;if(!L)throw new Error('โหลดไลบรารีกราฟไม่สำเร็จ');
