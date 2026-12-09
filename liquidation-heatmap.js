@@ -72,20 +72,6 @@
         ctx.fillStyle=strength>=.62?'rgba(255,237,104,.48)':'rgba(178,139,248,.25)';
         ctx.fillRect(0,item.y-.5,pw,1);
       }
-      const placed=[];
-      function shortUSD(n){return n>=1e6?'$'+(n/1e6).toFixed(2)+'M':n>=1e3?'$'+(n/1e3).toFixed(1)+'K':'$'+n.toFixed(0);}
-      for(const item of items){
-        if(placed.length>=3)break;
-        if(placed.some(y=>Math.abs(y-item.y)<20))continue;
-        placed.push(item.y);
-        const label=item.side+' LIQ · '+item.price.toLocaleString('en-US',{maximumFractionDigits:2})+' · '+shortUSD(item.notional);
-        ctx.font='600 10px Segoe UI, sans-serif';
-        const tx=ctx.measureText(label).width;
-        const x=Math.max(6,pw-tx-17),y=Math.max(top+2,Math.min(bottom-19,item.y-17));
-        ctx.fillStyle='rgba(9,14,24,.87)';ctx.fillRect(x-5,y,tx+11,16);
-        ctx.fillStyle=item.side==='LONG'?'#ff9cad':'#ffe879';
-        ctx.fillText(label,x,y+11);
-      }
       ctx.restore();
     }
     function render(){

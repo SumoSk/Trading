@@ -2369,6 +2369,52 @@ body.toolbar-floating #chart-toolbar,#chart-toolbar{position:relative!important;
  .signal-panel .signal-card-direction{border-left:0!important;border-top:1px solid var(--border)!important;padding:8px 0 0!important}
 }
 </style>
+
+<style id="aris-toolbar-bottom-clean-chart-20261210">
+/* Final chart-first presentation. Keep native price/time axes, live data and analytical geometry. */
+.chart-card{display:flex!important;flex-direction:column!important;overflow:visible!important}
+.chart-wrap{border-radius:8px 8px 0 0!important;overflow:hidden!important}
+#feed-banner{margin:0!important;border:0!important;border-bottom:1px solid var(--border)!important;border-radius:8px 8px 0 0!important}
+.chart-toolbar-slot{min-height:0!important;border-top:1px solid var(--border)!important;border-bottom:0!important;background:var(--panel)!important}
+body.toolbar-floating #chart-toolbar,#chart-toolbar{position:relative!important;inset:auto!important;transform:none!important;width:100%!important;max-width:none!important;min-height:44px!important;height:auto!important;flex-wrap:wrap!important;justify-content:flex-start!important;gap:6px!important;padding:8px 10px!important;border:0!important;border-radius:0!important;background:var(--panel)!important;box-shadow:none!important}
+#chart-toolbar :is(.analysis-tf-control,.toolbar-main-button,.drawing-tools>summary,.toolbar-more>summary,#situation-analysis-open,.market-symbol-control){background:var(--surface)!important;border:1px solid var(--border)!important;border-radius:6px!important;min-height:34px!important;height:34px!important;box-shadow:none!important}
+#chart-toolbar :is(.drawing-tools-popover,.toolbar-more-popover){position:absolute!important;top:auto!important;bottom:calc(100% + 6px)!important;right:0!important;left:auto!important;max-height:65vh!important;overflow:auto!important}
+.chart-meta{padding:8px 12px!important;border-top:1px solid var(--border)!important;border-bottom:0!important;border-radius:0 0 8px 8px!important;background:var(--panel)!important}
+.chart-meta .liq-maps-title{color:var(--muted)!important}
+#chart-watermark,#left-line-labels,#right-order-labels,#zone-legend,#drawing-overlay text,#drawing-overlay .drawing-tag{display:none!important}
+.signal-panel{grid-template-columns:repeat(12,minmax(0,1fr))!important;gap:10px!important;margin:0!important}
+.signal-panel>.signal-card-main,.signal-panel>.last-entry{grid-column:1/-1!important}
+.signal-panel>.signal-card-candle{grid-column:1/span 6!important}
+.signal-panel>.setup-profile-compact{grid-column:7/-1!important}
+.signal-panel>.signal-card-main,.signal-panel>.signal-card-candle,.signal-panel>.setup-profile-compact,.signal-panel>.last-entry{padding:14px!important;border-radius:9px!important}
+.signal-panel>.signal-card-main{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:12px 18px!important}
+.signal-panel .main-signal-head{padding-bottom:10px!important}
+.signal-panel .signal-card-main .signal-hero{padding:8px 0!important}
+.signal-panel .signal-card-main .signal-card-entry .signal-hero strong{font-size:24px!important}
+.signal-panel .signal-card-main .signal-card-direction .probability-values strong{font-size:27px!important}
+.signal-panel .signal-card-main .entry-watch{margin:4px 0!important}
+.signal-panel .signal-card-direction{border-left:1px solid var(--border)!important;border-top:0!important;padding:0 0 0 18px!important}
+.signal-panel .candle-card-head,.signal-panel .compact-brief-head{margin-bottom:9px!important}
+.signal-panel .compact-brief-columns{gap:10px!important}
+.signal-panel .compact-brief-box li{font-size:12px!important}
+.signal-panel .compact-brief-box h4{font-size:12px!important}
+.terminal-section-heading{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 2px 0}
+.terminal-section-heading h2{font-size:16px;font-weight:600;color:var(--text)}
+.terminal-section-heading span{font-size:11px;color:var(--muted)}
+.terminal-details>summary{padding-block:10px!important}
+.prediction-log{margin-top:12px!important}
+@media(max-width:900px){
+ .signal-panel{grid-template-columns:minmax(0,1fr)!important}
+ .signal-panel>.signal-card-main,.signal-panel>.signal-card-candle,.signal-panel>.setup-profile-compact,.signal-panel>.last-entry{grid-column:1/-1!important}
+}
+@media(max-width:700px){
+ .signal-panel>.signal-card-main{grid-template-columns:minmax(0,1fr)!important}
+ .signal-panel .signal-card-direction{border-left:0!important;border-top:1px solid var(--border)!important;padding:10px 0 0!important}
+ .signal-panel>.signal-card-main,.signal-panel>.signal-card-candle,.signal-panel>.setup-profile-compact,.signal-panel>.last-entry{padding:11px!important}
+ #chart-toolbar :is(.drawing-tools-popover,.toolbar-more-popover){position:fixed!important;top:auto!important;bottom:max(12px,env(safe-area-inset-bottom))!important;right:8px!important;left:auto!important;max-height:60vh!important}
+ .chart-meta{gap:5px 9px!important}
+}
+</style>
 </head>
 <body data-feed="syncing" class="toolbar-floating">
 <header class="app-header">
@@ -2386,7 +2432,9 @@ body.toolbar-floating #chart-toolbar,#chart-toolbar{position:relative!important;
 <div id="fatal" class="fatal" hidden></div>
 <div class="work-area" id="work-area">
 <section class="chart-card">
-  <div class="chart-toolbar-slot" id="chart-toolbar-slot">
+  <div id="feed-banner" class="feed-banner" role="status">กำลังโหลดข้อมูลจริงจาก Binance</div>
+  <div class="chart-wrap"><div id="chart"></div><canvas id="estimated-liq-canvas" aria-hidden="true"></canvas><canvas id="liq-heatmap-canvas" aria-hidden="true"></canvas><svg id="drawing-overlay" class="drawing-overlay" aria-label="พื้นที่ตีเส้นบนกราฟ"></svg><div id="left-line-labels" class="left-line-labels" aria-hidden="true"></div><div id="right-order-labels" class="right-order-labels" aria-hidden="true"></div><div class="chart-watermark" id="chart-watermark" aria-hidden="true">BTC<span>EVENT SIGNALS</span></div></div>
+    <div class="chart-toolbar-slot" id="chart-toolbar-slot">
     <div class="chart-toolbar" id="chart-toolbar">
       <div class="timeframes" aria-label="ช่วงแท่งเทียน"><button data-tf="1m" aria-pressed="true">1m</button><button data-tf="5m" aria-pressed="false">5m</button><button data-tf="10m" aria-pressed="false">10m</button><button data-tf="15m" aria-pressed="false">15m</button><button data-tf="1h" aria-pressed="false">1h</button><button data-tf="4h" aria-pressed="false">4h</button><button data-tf="1d" aria-pressed="false">1D</button><button data-tf="1w" aria-pressed="false">1W</button></div>
       <div class="analysis-tf-control chart-tf-control" title="เลือกไทม์เฟรมของกราฟ">
@@ -2443,11 +2491,10 @@ body.toolbar-floating #chart-toolbar,#chart-toolbar{position:relative!important;
     </div>
   </div>
   <div class="chart-meta"><span><span id="chart-symbol">BTCUSDT</span> <b id="tf-label">1 นาที</b></span><span id="ohlc" class="ohlc">กำลังโหลดข้อมูล</span><div class="liq-maps-toolbar" role="group" aria-label="เลือกการแสดงแผนที่ Liquidation"><span class="liq-maps-title">Liquidation · Binance</span><div class="liq-heatmap-control"><button type="button" id="estimated-liq-toggle" class="liq-heatmap-toggle" aria-pressed="true" title="แบบจำลองจาก OI ที่เพิ่มและราคาแท่ง 5 นาที โดยสมมติ Leverage 10/20/50/100 เท่า ไม่ใช่ข้อมูลสถานะที่เปิดจริง">ประมาณการ <b>เปิด</b></button></div><div class="liq-heatmap-control"><button type="button" id="liq-heatmap-toggle" class="liq-heatmap-toggle" aria-pressed="true" title="Binance forceOrder: การล้างพอร์ตที่เกิดขึ้นแล้วเท่านั้น">เกิดขึ้นแล้ว <b>เปิด</b></button></div></div><div class="liq-model-note" id="estimated-liq-status" role="status" title="แถบเป็นแรงกระจุกสัมพัทธ์จากสถานการณ์สมมติ ไม่ใช่ตัวเลข USD หรือราคาล้างพอร์ตจริง">ประมาณการ: กำลังเตรียมข้อมูล</div><div class="liq-heatmap-note" id="liq-heatmap-note" title="Binance forceOrder ส่งเพียงบางสแนปช็อต ไม่ครอบคลุมทุกเหตุการณ์">รอการล้างพอร์ตจริงจาก Binance</div></div>
-  <div id="feed-banner" class="feed-banner" role="status">กำลังโหลดข้อมูลจริงจาก Binance</div>
-  <div class="chart-wrap"><div id="chart"></div><canvas id="estimated-liq-canvas" aria-hidden="true"></canvas><canvas id="liq-heatmap-canvas" aria-hidden="true"></canvas><svg id="drawing-overlay" class="drawing-overlay" aria-label="พื้นที่ตีเส้นบนกราฟ"></svg><div id="left-line-labels" class="left-line-labels" aria-hidden="true"></div><div id="right-order-labels" class="right-order-labels" aria-hidden="true"></div><div class="chart-watermark" id="chart-watermark" aria-hidden="true">BTC<span>EVENT SIGNALS</span></div></div>
-  <span id="zone-legend" hidden></span>
+<span id="zone-legend" hidden></span>
 </section>
 <aside class="signal-panel wait" id="signal-panel">
+  <div class="terminal-section-heading"><h2>วิเคราะห์ตลาด</h2><span>ARIS · Futures</span></div>
   <div class="panel-heading"><span class="small-tag" id="signal-tag">V7.2.0</span></div>
 
   <section class="signal-card signal-card-main" id="main-signal-card">
@@ -4574,8 +4621,8 @@ root.ArisV1Engine={version:CFG.version,BIAS_WEIGHTS,arisBias,arisRegimeRaw,timin
 <script src="training-engine-registry.js?v=20261010-r9-confirmed-entry"></script>
 <script src="replay-engine.js?v=20261010-r9-confirmed-entry"></script>
 <script src="training-analytics.js?v=20261001-r1"></script>\n<script src="10-candle-challenge.js?v=20261003-r10"></script>\n<script src="training-lab.js?v=20261004-r18"></script>\n<script src="training-validation.js?v=20261010-r9-confirmed-entry"></script>
-<script src="liquidation-heatmap.js?v=20261120-r1"></script>
-<script src="estimated-liquidation.js?v=20261120-r1"></script>
+<script src="liquidation-heatmap.js?v=20261210-clean"></script>
+<script src="estimated-liquidation.js?v=20261210-clean"></script>
 <script>
 'use strict';
 (() => {

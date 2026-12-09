@@ -180,20 +180,6 @@ function create({chart,series,canvas,toggle,status,symbol}){
    ctx.fillStyle=gradient;
    ctx.fillRect(0,y-Math.max(2,binPx)/2,pw,Math.max(2,binPx));
   }
-  const textLabels=[];
-  for(const zone of current.top){
-   const coord=series.priceToCoordinate(zone.price);
-   if(!Number.isFinite(coord))continue;
-   const y=top+coord;
-   if(y<top+14||y>bottom-14||textLabels.some(z=>Math.abs(z-y)<20))continue;
-   textLabels.push(y);
-   const label='สมมติ '+zone.side+' · '+zone.price.toLocaleString('en-US',{maximumFractionDigits:2});
-   ctx.font='600 10px Segoe UI,sans-serif';
-   const width=ctx.measureText(label).width;
-   const x=Math.max(3,pw-width-16);
-   ctx.fillStyle='rgba(8,12,22,.9)';ctx.fillRect(x-4,y-18,width+10,15);
-   ctx.fillStyle=zone.side==='LONG'?'#ffabc2':'#ffe982';ctx.fillText(label,x,y-7);
-  }
   ctx.restore();
  }
  function render(){
