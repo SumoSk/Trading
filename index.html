@@ -2298,7 +2298,7 @@ body.toolbar-floating #chart-toolbar,#chart-toolbar{position:relative!important;
 .chart-meta{display:flex!important;flex-wrap:wrap!important;gap:5px 12px!important;padding:7px 10px!important;border-bottom:1px solid var(--border);color:var(--muted)!important}
 .chart-meta>span:first-child{display:inline!important;font-size:11px!important}.chart-meta .ohlc{font-size:11px!important}
 .chart-meta :is(.liq-model-note,.liq-heatmap-note){font-size:10px!important;line-height:1.45!important}
-.chart-wrap{height:clamp(420px,60vh,760px)!important;overflow:hidden;border-radius:0 0 8px 8px}
+.chart-wrap{height:clamp(420px,65vh,820px)!important;overflow:hidden;border-radius:0 0 8px 8px}
 .signal-panel{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;padding:0!important;overflow:visible!important;background:none!important;border:0!important;box-shadow:none!important}
 .signal-panel>.signal-card-main{grid-column:1/-1!important;display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:8px 14px!important}
 .signal-panel>.signal-card-candle,.signal-panel>.setup-profile-compact{grid-column:auto!important}
@@ -2339,13 +2339,11 @@ body.toolbar-floating #chart-toolbar,#chart-toolbar{position:relative!important;
 #chart-toolbar .tiny-dot,.signal-panel *{animation:none!important}
 .signal-panel *,#chart-toolbar *{text-shadow:none!important}
 @media(min-width:1120px){
- .work-area{grid-template-columns:minmax(0,1fr) minmax(320px,360px)!important}
- .work-area>.chart-card{grid-column:1!important;position:sticky;top:8px}
- .work-area>.signal-panel{grid-column:2!important;grid-template-columns:minmax(0,1fr)!important}
- .signal-panel>.signal-card-main{display:flex!important;flex-direction:column!important;gap:10px!important}
- .signal-panel>.signal-card-candle,.signal-panel>.setup-profile-compact{grid-column:1/-1!important}
- .signal-panel .signal-card-direction{border-left:0!important;border-top:1px solid var(--border)!important;padding:10px 0 0!important}
- .chart-wrap{height:clamp(460px,calc(100vh - 205px),900px)!important}
+ .work-area{grid-template-columns:minmax(0,1fr)!important}
+ .work-area>.chart-card,.work-area>.signal-panel{grid-column:1/-1!important;width:100%!important}
+ .work-area>.chart-card{position:relative!important;top:auto!important}
+ .work-area>.signal-panel{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .chart-wrap{height:clamp(480px,72vh,920px)!important}
 }
 @media(max-width:700px){
  main{padding:6px 6px 16px!important}
@@ -2355,7 +2353,7 @@ body.toolbar-floating #chart-toolbar,#chart-toolbar{position:relative!important;
  .market-strip .market-status{margin-left:0!important;flex:1 1 auto!important}
  .market-strip .market-status small{display:none!important}
  .market-strip .reconnect-mini{margin-left:auto!important}
- .chart-wrap{height:clamp(330px,48vh,530px)!important}
+ .chart-wrap{height:clamp(340px,55vh,560px)!important}
  #chart-toolbar{padding:5px!important;gap:4px!important}
  #chart-toolbar :is(.analysis-tf-control,.toolbar-main-button,.drawing-tools>summary,.toolbar-more>summary,#situation-analysis-open,.market-symbol-control){font-size:11px!important;padding-inline:5px!important}
  #chart-toolbar :is(.drawing-tools-popover,.toolbar-more-popover){position:fixed!important;top:100px!important;right:8px!important;left:auto!important}
