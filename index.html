@@ -2433,6 +2433,77 @@ body.toolbar-floating #chart-toolbar,#chart-toolbar{position:relative!important;
 }
 @media(max-width:360px){:root{--aris-dock-reserve:154px}}
 </style>
+<style id="aris-premium-terminal-20261210">
+/* Visual refinement only. No engine, DOM or chart-series changes. */
+:root{--bg:#090e16;--panel:#111923;--surface:#192432;--border:#2a3949;--text:#edf3fa;--muted:#a0b2c7;--up:#44dfb5;--down:#ff708a;--aris-dock-reserve:82px}
+body{background:linear-gradient(155deg,#101d2b 0,#090e16 380px)!important;background-repeat:no-repeat!important;font-variant-numeric:tabular-nums}
+main{padding-top:12px!important;padding-inline:clamp(8px,1.3vw,24px)!important}
+main>.market-strip{background:linear-gradient(105deg,#172536,#101923 65%)!important;border-color:#304257!important;border-radius:15px!important;padding:12px 18px!important;box-shadow:0 5px 18px #0002!important;margin-bottom:12px!important}
+.market-name .coin{width:40px!important;height:40px!important;border-radius:12px!important;background:#34281b!important;border-color:#73532e!important;color:#ffc66b!important}
+.market-name h1{font-size:18px!important;letter-spacing:.2px!important}
+.market-name p{font-size:10px!important;letter-spacing:1.15px!important;color:#a1b3c7!important}
+.market-strip .quote{border-color:#36475a!important;padding-left:20px!important}
+.market-strip .quote strong{font-size:32px!important;font-weight:650!important;letter-spacing:-.8px!important}
+.market-strip .quote>span,.market-strip .market-stat>span{color:#a0b2c7!important}
+.market-strip .market-stat b{font-size:14px!important;color:#dce8f5!important}
+.market-strip .market-status{font-size:12px!important}
+.market-strip .reconnect-mini{border-radius:8px!important;background:#192839!important;padding-inline:12px!important}
+.work-area{gap:14px!important}
+.work-area>.chart-card{border-radius:14px!important;border-color:#304154!important;box-shadow:0 6px 24px #0003!important}
+.chart-wrap{border-radius:13px 13px 0 0!important}
+#feed-banner{border-radius:13px 13px 0 0!important}
+.chart-meta{border-radius:0 0 13px 13px!important;background:#111b27!important;padding:10px 14px!important}
+.chart-meta .liq-maps-toolbar{gap:6px!important}
+.chart-meta .liq-heatmap-toggle{border-radius:7px!important;font-size:11px!important}
+.terminal-section-heading{padding:9px 3px 2px!important}
+.terminal-section-heading h2{font-size:18px!important;letter-spacing:.1px}
+.terminal-section-heading span{color:#a5b7cc!important;font-size:11px!important;letter-spacing:1px}
+.signal-panel{gap:12px!important;--card-bg:#111b27;--card-border:#2c3c4e}
+.signal-panel>.signal-card-main,.signal-panel>.signal-card-candle,.signal-panel>.setup-profile-compact,.signal-panel>.last-entry{border-radius:14px!important;background:linear-gradient(145deg,#162231,#111923 70%)!important;border-color:#2d3d4f!important;box-shadow:0 3px 14px #0002!important;padding:16px!important}
+.signal-panel>.signal-card-main{border-top:2px solid var(--active)!important}
+.signal-panel .main-signal-head,.signal-panel .candle-card-head,.signal-panel .compact-brief-head{padding-bottom:10px!important;border-bottom:1px solid #2b3a4a!important}
+.signal-panel .main-signal-head>span,.signal-panel .candle-card-head h3,.signal-panel .setup-profile-compact h3,.signal-panel .signal-card-main .signal-card-title{color:#e0eaf6!important;font-weight:600!important}
+.signal-panel .signal-card-main .signal-hero{background:#101b27!important;border-radius:10px!important;padding:10px 12px!important}
+.signal-panel .signal-card-main .signal-card-entry .signal-hero strong{font-size:25px!important}
+.signal-panel .signal-card-main .signal-card-direction .probability-values strong{font-size:29px!important}
+.signal-panel .probability-track{height:8px!important}
+.signal-panel .entry-watch,.signal-panel .entry-gate-detail,.signal-panel .analysis-grid>div,.signal-panel .compact-brief-box,.signal-panel .v3-check-card{border-radius:10px!important}
+.signal-panel .signal-description,.signal-panel .direction-detail p,.signal-panel .compact-brief-summary{color:#bac9db!important}
+.terminal-details>summary{color:#bfd0e4!important}
+.terminal-details>summary:hover{color:#fff!important}
+.prediction-log{border-radius:14px!important;border-color:#2d3d4f!important;background:#111923!important;box-shadow:0 3px 14px #0002!important}
+.prediction-log-head{padding:16px!important}
+.prediction-log-head h2{font-size:17px!important}
+.prediction-stats>div{border-radius:10px!important;background:#152130!important;border-color:#304257!important}
+.prediction-stats strong{font-size:20px!important}
+.prediction-log .prediction-table th{background:#182636!important;color:#b4c5d8!important}
+.prediction-log .prediction-table tbody tr:hover{background:#203044!important}
+body.toolbar-floating #chart-toolbar,#chart-toolbar{background:#14202c!important;border:1px solid #41576c!important;border-radius:17px!important;padding:7px 9px!important;gap:6px!important;box-shadow:0 7px 25px #0009,inset 0 1px #ffffff08!important}
+#chart-toolbar :is(.analysis-tf-control,.toolbar-main-button,.drawing-tools>summary,.toolbar-more>summary){border-radius:9px!important;background:#1a2938!important;border-color:#34485c!important;color:#cfdeed!important;min-height:38px!important;height:38px!important}
+#chart-toolbar :is(.toolbar-main-button,.drawing-tools>summary,.toolbar-more>summary):hover{background:#263b4e!important;border-color:#527088!important;color:#fff!important}
+#chart-toolbar .toolbar-main-button[aria-pressed=true],#chart-toolbar .drawing-tools[open]>summary,#chart-toolbar .toolbar-more[open]>summary{color:#95f0d4!important;background:#17352f!important;border-color:#38685d!important}
+#chart-toolbar :is(.drawing-tools-popover,.toolbar-more-popover){background:#14202c!important;border:1px solid #41576c!important;border-radius:14px!important;box-shadow:0 10px 30px #0009!important}
+dialog{border-radius:16px!important;border-color:#41576c!important}
+button:focus-visible,summary:focus-visible,select:focus-visible{outline:2px solid #82e6ca!important;outline-offset:2px}
+@media(max-width:700px){
+ :root{--aris-dock-reserve:128px}
+ main{padding-top:7px!important}
+ main>.market-strip{padding:10px!important;border-radius:12px!important;gap:6px 12px!important}
+ .market-name .coin{width:34px!important;height:34px!important;font-size:20px!important}
+ .market-name h1{font-size:16px!important}
+ .market-strip .quote{padding-left:12px!important}
+ .market-strip .quote strong{font-size:25px!important}
+ .work-area,.signal-panel{gap:9px!important}
+ .signal-panel>.signal-card-main,.signal-panel>.signal-card-candle,.signal-panel>.setup-profile-compact,.signal-panel>.last-entry{padding:12px!important;border-radius:12px!important}
+ .signal-panel .signal-card-main .signal-card-entry .signal-hero strong{font-size:21px!important}
+ .signal-panel .signal-card-main .signal-card-direction .probability-values strong{font-size:24px!important}
+ body.toolbar-floating #chart-toolbar,#chart-toolbar{padding:5px!important;gap:4px!important;border-radius:13px!important}
+ #chart-toolbar :is(.analysis-tf-control,.toolbar-main-button,.drawing-tools>summary,.toolbar-more>summary){font-size:11px!important;min-height:38px!important;height:38px!important}
+ .prediction-log-head{padding:12px!important}
+}
+@media(max-width:360px){:root{--aris-dock-reserve:166px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
 </head>
 <body data-feed="syncing" class="toolbar-floating">
 <header class="app-header">
