@@ -2504,6 +2504,41 @@ button:focus-visible,summary:focus-visible,select:focus-visible{outline:2px soli
 @media(max-width:360px){:root{--aris-dock-reserve:166px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
+<style id="aris-dock-unified-20261210">
+/* One unified, responsive command dock. No JavaScript or control replacement. */
+:root{--aris-dock-reserve:90px}
+#chart-toolbar-slot{width:min(580px,calc(100vw - 22px))!important;max-width:calc(100vw - 22px)!important;bottom:calc(12px + env(safe-area-inset-bottom,0px))!important}
+body.toolbar-floating #chart-toolbar,#chart-toolbar{display:flex!important;align-items:stretch!important;justify-content:center!important;flex-wrap:nowrap!important;gap:2px!important;padding:5px!important;min-height:60px!important;height:auto!important;border-radius:22px!important;border:1px solid #354557!important;background:linear-gradient(180deg,#202c3a,#101923)!important;box-shadow:0 12px 30px #0008,inset 0 1px 0 #ffffff12!important;backdrop-filter:none!important;isolation:isolate}
+#chart-toolbar>.timeframes{display:none!important}
+#chart-toolbar>:is(.analysis-tf-control,.toolbar-main-button,.drawing-tools,.toolbar-more){flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:none!important;min-height:50px!important;height:50px!important;max-height:none!important;margin:0!important;padding:0!important}
+#chart-toolbar>.analysis-tf-control,#chart-toolbar>.toolbar-main-button,#chart-toolbar>.drawing-tools>summary,#chart-toolbar>.toolbar-more>summary{position:relative!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;min-height:50px!important;height:50px!important;max-height:none!important;width:100%!important;min-width:0!important;max-width:none!important;border:0!important;border-radius:15px!important;padding:3px 4px!important;background:transparent!important;box-shadow:none!important;color:#b5c5d7!important;text-shadow:none!important;font:500 11px/1.1 'IBM Plex Sans Thai','Segoe UI',sans-serif!important;white-space:nowrap!important;overflow:visible!important}
+#chart-toolbar>.analysis-tf-control>span{display:block!important;font:500 11px/1.1 'IBM Plex Sans Thai','Segoe UI',sans-serif!important;color:#adbed2!important;letter-spacing:0!important}
+#chart-toolbar>.analysis-tf-control select{width:auto!important;min-width:42px!important;max-width:100%!important;min-height:24px!important;height:24px!important;padding:0 16px 0 6px!important;border:0!important;border-radius:7px!important;background-color:#ffffff0a!important;color:#f2f6fb!important;font:650 14px/24px 'Segoe UI',sans-serif!important}
+#chart-toolbar>.analysis-tf-control:nth-of-type(3){border-right:1px solid #ffffff12!important;border-radius:14px 5px 5px 14px!important}
+#chart-toolbar>.toolbar-main-button::before,#chart-toolbar>.drawing-tools>summary::before,#chart-toolbar>.toolbar-more>summary::before{content:""!important;display:block!important;position:static!important;width:19px!important;height:19px!important;flex:none!important;border:0!important;border-radius:0!important;transform:none!important;background:currentColor!important;box-shadow:none!important;mask:var(--dock-icon) center/contain no-repeat!important;-webkit-mask:var(--dock-icon) center/contain no-repeat!important}
+#chart-toolbar>#fib-overlay-toggle{--dock-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2019h18M3%2014h18M3%209h18M5%204h16M4%2020%2019%204%22%2F%3E%3C%2Fsvg%3E")}
+#chart-toolbar>#indicator-toggle{--dock-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2017%208%2011l4%203%207-8M3%205v15h18%22%2F%3E%3Cpath%20d%3D%22M14%2020v-3m4%203v-6%22%2F%3E%3C%2Fsvg%3E")}
+#chart-toolbar>.drawing-tools>summary{--dock-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22m4%2019%2015-15M4%2015v4h4M16%204h4v4%22%2F%3E%3C%2Fsvg%3E");font-size:0!important}
+#chart-toolbar>.toolbar-more>summary{--dock-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%225%22%20cy%3D%2212%22%20r%3D%221%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%221%22%2F%3E%3Ccircle%20cx%3D%2219%22%20cy%3D%2212%22%20r%3D%221%22%2F%3E%3C%2Fsvg%3E");font-size:0!important}
+#chart-toolbar>.drawing-tools>summary::after,#chart-toolbar>.toolbar-more>summary::after{display:block!important;position:static!important;background:none!important;width:auto!important;height:auto!important;transform:none!important;font:500 11px/1.1 'IBM Plex Sans Thai','Segoe UI',sans-serif!important;color:inherit!important}
+#chart-toolbar>.drawing-tools>summary::after{content:"ตีเส้น"!important}
+#chart-toolbar>.toolbar-more>summary::after{content:"เพิ่มเติม"!important}
+#chart-toolbar>.toolbar-main-button[aria-pressed=true],#chart-toolbar>.drawing-tools[open]>summary,#chart-toolbar>.drawing-tools.active>summary,#chart-toolbar>.toolbar-more[open]>summary{background:#44dfb514!important;color:#90e9cf!important;box-shadow:inset 0 0 0 1px #44dfb522!important}
+#chart-toolbar>.analysis-tf-control:focus-within{background:#ffffff0b!important}
+@media(hover:hover){#chart-toolbar>.toolbar-main-button:hover,#chart-toolbar>details>summary:hover,#chart-toolbar>.analysis-tf-control:hover{background:#ffffff0d!important;color:#edf6ff!important}}
+#chart-toolbar :is(.drawing-tools-popover,.toolbar-more-popover){bottom:calc(100% + 10px)!important;top:auto!important;right:0!important;left:auto!important;background:#152231!important;border:1px solid #3b5064!important;border-radius:16px!important;box-shadow:0 12px 28px #0008!important}
+@media(max-width:700px){
+ :root{--aris-dock-reserve:90px}
+ #chart-toolbar-slot{width:calc(100vw - 16px)!important;max-width:calc(100vw - 16px)!important;bottom:calc(7px + env(safe-area-inset-bottom,0px))!important}
+ body.toolbar-floating #chart-toolbar,#chart-toolbar{border-radius:19px!important;gap:1px!important;padding:4px!important;min-height:58px!important}
+ #chart-toolbar>.analysis-tf-control,#chart-toolbar>.toolbar-main-button,#chart-toolbar>.drawing-tools>summary,#chart-toolbar>.toolbar-more>summary{font-size:10px!important;padding-inline:1px!important;border-radius:12px!important}
+ #chart-toolbar>.analysis-tf-control>span,#chart-toolbar>.drawing-tools>summary::after,#chart-toolbar>.toolbar-more>summary::after{font-size:10px!important}
+ #chart-toolbar>.drawing-tools>summary,#chart-toolbar>.toolbar-more>summary{font-size:0!important}
+ #chart-toolbar>#indicator-toggle{font-size:9px!important;letter-spacing:-.2px!important}
+ #chart-toolbar>.analysis-tf-control select{font-size:13px!important}
+}
+@media(max-width:360px){#chart-toolbar>#indicator-toggle{font-size:8px!important}#chart-toolbar>.analysis-tf-control>span{font-size:9px!important}}
+</style>
 </head>
 <body data-feed="syncing" class="toolbar-floating">
 <header class="app-header">
