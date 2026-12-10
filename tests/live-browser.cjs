@@ -41,10 +41,23 @@ async function check(type,options,name){
       await send({e:'kline',k:{i:'1m',t:boundary-minute,o:'130',h:'131',l:'129',c:'129.5',v:'10',V:'8',q:'1300',x:true}});
       await tick(2,boundary+35,129.5);
       await page.waitForFunction(()=>document.querySelector('#action').textContent==='LOW');
+      await page.clock.setSystemTime(boundary+60000);
+      await tick(3,boundary+59990,129.5);
+      const secondClose={e:'kline',k:{i:'1m',t:boundary,o:'129.5',h:'130',l:'128',c:'129',v:'10',V:'8',q:'1290',x:true}};
+      await send(secondClose);await tick(4,boundary+60035,129);
+      await send(secondClose);await tick(5,boundary+60036,129);
+      await page.waitForFunction(()=>document.querySelector('#groups').textContent.includes('รอผล 2 ไม้'));
+      // A second tab racing to claim the same candle must not add another entry.
+      assert.equal(await page.evaluate(async boundary=>{
+        const journal=await openLiveJournal();
+        try{return await journal.record(boundary,{action:'HIGH'},{t:boundary+40,p:129});}
+        finally{journal.close();}
+      },boundary+60000),false);
       await page.clock.setSystemTime(boundary+600034);
       await tick(1000,boundary+600034,131.9);
       await tick(1001,boundary+600035,129);
-      await page.waitForFunction(()=>document.querySelector('#result').textContent==='ชนะ');
+      await page.waitForFunction(()=>document.querySelector('#stats').textContent.includes('ชนะ 1') && document.querySelector('#groups').textContent.includes('รอผล 1 ไม้'));
+      assert.equal(await page.locator('#result').textContent(),'รอผล');
       for(let i=0;i<12000;i++)peer.send(JSON.stringify({data:{e:'aggTrade',a:1002+i,T:boundary+600036+Math.floor(i/100),p:i===11999?'132.37':'132'}}));
       await page.waitForFunction(()=>document.querySelector('#price').textContent==='132.37');
       console.log(name,'12,000 WebSocket trade events reached the final quote');
@@ -53,7 +66,10 @@ async function check(type,options,name){
       const wins=await page.locator('#stats').textContent();assert.ok(wins.includes('ชนะ 1'));
       // A fresh trade alone cannot keep a decision from an old candle actionable.
       await page.clock.setSystemTime(boundary+660000);
-      await tick(14000,boundary+660000,132);
+      await tick(14000,boundary+660034,132);
+      await tick(14001,boundary+660035,132);
+      await page.waitForFunction(()=>document.querySelector('#result').textContent==='แพ้' && document.querySelector('#groups').textContent.includes('ไม้ซ้อน 0 ชนะ / 1 แพ้'));
+      assert.ok((await page.locator('#groups').textContent()).includes('ไม้แรก 1 ชนะ / 0 แพ้'));
       await page.waitForFunction(()=>document.querySelector('#action').textContent==='WAIT');
       await page.locator('#toolbar-more summary').click();
       await page.locator('#reconnect').click();

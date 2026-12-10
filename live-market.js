@@ -12,7 +12,9 @@
   const regimeText={unready:'รอข้อมูล',above:'ห่างเหนือ VWAP',below:'ห่างใต้ VWAP',near:'ใกล้ VWAP'};
   const resultText={pending:'รอผล',win:'ชนะ',loss:'แพ้',tie:'เสมอ',missing:'ข้อมูลขาด'};
   let journal,latest=null,channel=null,closed=false,storageError=false;
-  let view=null,pendingEntry=null,previous=null,lastTick=null,lastEvent=0,settling=false;
+  let view=null,pendingEntry=null,previous=null,lastTick=null,lastEvent=0;
+  let pending=[];
+  const settling=new Set();
   let ws=null,retry=null,backoff=1000,epoch=0,sequence=1,tf='1m',chartFeed='1m';
   let lastBoundary=0,lastDraw=0,dirty=false,rebuild=true,snapshotId=0;
   const histories=new Map(),requests=new Map(),finalBars=[],attempts=new Map();
@@ -110,22 +112,24 @@
     try{
       const s=await journal.snapshot();
       if(closed||n!==snapshotId)return;
-      latest=s.state.last;
+      latest=s.state.last;pending=s.state.pending;
       const r=latest;
       set('side',r?.direction||'—');set('entry',price(r?.price));set('result',r?resultText[r.result]:'—');
       if(!r||r.result!=='pending')set('countdown','—');
       const {win,loss,tie,missing,alwaysHigh,alwaysLow}=s.state;
       set('controls',win+loss?'จุดเข้าเดียวกัน '+(win+loss)+' ครั้ง · รุ่นนี้ชนะ '+win+' · HIGH ตลอดชนะ '+alwaysHigh+' · LOW ตลอดชนะ '+alwaysLow:'รอสัญญาณที่ครบ 10 นาทีเพื่อเทียบกับ HIGH ตลอดและ LOW ตลอด');
       set('stats','ชนะ '+win+' · แพ้ '+loss+' · เสมอ '+tie+' · ข้อมูลขาด '+missing+' · อัตราชนะ '+(win+loss?(100*win/(win+loss)).toFixed(1)+'%':'—'));
+      const groupText=(name,g)=>name+' '+g.win+' ชนะ / '+g.loss+' แพ้'+(g.win+g.loss?' ('+(100*g.win/(g.win+g.loss)).toFixed(1)+'%)':'');
+      set('groups',groupText('ไม้แรก',s.state.groups.first)+' · '+groupText('ไม้ซ้อน',s.state.groups.overlap)+' · รอผล '+pending.length+' ไม้');
       const byMinute=new Map(s.signals.map(r=>[r.boundary,r]));
       const list=s.minutes.map(m=>{const li=document.createElement('li'),r=byMinute.get(m.boundary);
-        li.textContent=new Date(m.boundary).toLocaleDateString('th-TH',{timeZone:'Asia/Bangkok'})+' '+clock(m.boundary)+' · '+m.action+' · '+m.reason+(r?' · '+price(r.price)+' → '+price(r.exit)+' · '+resultText[r.result]:'');return li;});
+        li.textContent=new Date(m.boundary).toLocaleDateString('th-TH',{timeZone:'Asia/Bangkok'})+' '+clock(m.boundary)+' · '+m.action+' · '+m.reason+(r?' · '+price(r.price)+' → '+price(r.exit)+' · '+resultText[r.result]+' '+clock(r.expires)+(r.group==='overlap'?' · ไม้ซ้อน':r.group==='first'?' · ไม้แรก':''):'');return li;});
       if(!list.length){const li=document.createElement('li');li.textContent='ยังไม่มีรอบที่บันทึก';list.push(li);}
       $('history').replaceChildren(...list);chart.history(s.signals);
     }catch{if(!closed)failJournal();}
   }
-  async function changed(op) {
-    try{if(await op){channel?.postMessage(1);await refresh();}}catch{if(!closed)failJournal();}
+  async function changed(op,refreshOnDuplicate=false) {
+    try{if(await op){channel?.postMessage(1);await refresh();}else if(refreshOnDuplicate)await refresh();}catch{if(!closed)failJournal();}
   }
   if(symbol==='BTCUSDT'){
     try{journal=await openLiveJournal();if('BroadcastChannel' in window){channel=new BroadcastChannel('btc10:v2:journal');channel.onmessage=refresh;}await refresh();}
@@ -197,15 +201,21 @@
     if(storageError){unavailable('สมุดบันทึกไม่พร้อม');return;}
     if(Date.now()-boundary>5000||Date.now()<boundary-1000){unavailable('ข้อมูลแท่งปิดมาช้า');return;}
     if(view.action==='WAIT'){waitRecord(candidate,view.reason,view.waiting);return;}
-    if(latest&&(latest.result==='pending'||boundary-latest.boundary<11*60000)){waitRecord(candidate,'มีสัญญาณรอบก่อนอยู่','รอประเมินในรอบถัดไป');return;}
     pendingEntry=candidate;show(view,'WAIT',view.reason,view.waiting);
+  }
+  function finish(row,result){
+    if(!journal||settling.has(row.boundary))return;
+    settling.add(row.boundary);
+    void changed(journal.resolve(row,result),true).finally(()=>settling.delete(row.boundary));
   }
   function capture(tick){
     if(!Number.isSafeInteger(tick.id)||!Number.isFinite(tick.t)||!(tick.p>0)||!Number.isFinite(tick.p)||lastTick&&(tick.id<=lastTick.id||tick.t<lastTick.t))return;
     previous=lastTick;lastTick=tick;
-    if(latest?.result==='pending' && !settling && journal && tick.t>=latest.expires){
-      const result=BTC10.settle(latest,tick,previous);
-      if(result){settling=true;void changed(journal.resolve(latest,result)).finally(()=>{settling=false;});}
+    for(const row of pending){
+      if(tick.t<row.expires)break;
+      if(settling.has(row.boundary))continue;
+      const outcome=BTC10.settle(row,tick,previous);
+      if(outcome)finish(row,outcome);
     }
     if(!pendingEntry||tick.t<pendingEntry.boundary)return;
     const c=pendingEntry;pendingEntry=null;
@@ -287,7 +297,10 @@
     if(latest?.result==='pending'){
       const sec=Math.max(0,Math.ceil((latest.expires-now)/1000));
       set('countdown',Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'));
-      if(now>latest.expires+20000&&!settling&&journal){settling=true;void changed(journal.resolve(latest,{result:'missing'})).finally(()=>{settling=false;});}
+    }
+    for(const row of pending){
+      if(now<=row.expires+20000)break;
+      finish(row,{result:'missing'});
     }
   },250);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!closed){rebuild=true;dirty=true;void refresh();}});

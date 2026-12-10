@@ -300,7 +300,7 @@ window.createMarketChart = function(SYMBOL) {
     const bars=state.bars[state.selectedTf]||[],items=[];
     const latest=recentRows[0];
     for(const row of recentRows){
-      const entry=showEntry && row===latest;
+      const entry=showEntry && (row===latest || row.result==='pending');
       const result=showMarkers && ['win','loss','tie'].includes(row.result);
       if(!entry&&!result)continue;
       const seconds=row.time/1000;
