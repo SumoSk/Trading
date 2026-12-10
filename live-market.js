@@ -61,18 +61,26 @@
   }
   function merge(a,b,max){const values=new Map([...a,...b].map(x=>[x.t,x]));return [...values.values()].sort((x,y)=>x.t-y.t).slice(-max);}
   function visual(b){return {time:b.t/1000,open:b.o,high:b.h,low:b.l,close:b.c,volume:b.v};}
+  let chartBars=[];
   function draw(){
     const data=histories.get(chartFeed)||[];if(!data.length||document.hidden)return;
-    let shown=data;
+    const source=rebuild?data:tf==='10m'?data.slice(-10).filter(b=>Math.floor(b.t/600000)===Math.floor(data.at(-1).t/600000)):[data.at(-1)];
+    let shown=source;
     if(tf==='10m'){
       shown=[];
-      for(const b of data){
+      for(const b of source){
         const t=Math.floor(b.t/600000)*600000,last=shown.at(-1);
         if(last?.t===t){last.h=Math.max(last.h,b.h);last.l=Math.min(last.l,b.l);last.c=b.c;last.v+=b.v;}
         else shown.push({...b,t});
       }
     }
-    chart.paint(tf,shown.map(visual),rebuild);dirty=false;rebuild=false;lastDraw=Date.now();
+    if(rebuild)chartBars=shown.map(visual);
+    else {
+      const b=visual(shown.at(-1)),last=chartBars.at(-1);
+      if(last?.time===b.time)chartBars[chartBars.length-1]=b;
+      else if(!last||b.time>last.time){chartBars.push(b);if(chartBars.length>800)chartBars.shift();}
+    }
+    chart.paint(tf,chartBars,rebuild);dirty=false;rebuild=false;lastDraw=Date.now();
   }
   async function seed(interval){
     requests.get(interval)?.abort();
