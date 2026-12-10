@@ -287,21 +287,40 @@ window.createMarketChart = function(SYMBOL) {
   drawingOverlay?.addEventListener('pointercancel',()=>{drawingDraft=null;drawingDrag=null;renderDrawingOverlay();});
   makeChart();
   let shownTime=null, indicatorsAt=0, entryLine=null, markerApi=null, recentRows=[];
-  let showLines=false,showMarkers=false;
+  let showLines=false,showMarkers=false,showEntry=true;
+  try {showEntry=localStorage.getItem('btc10:show-entry')!=='0';} catch {}
+  $('entry-marker').setAttribute('aria-pressed',String(showEntry));
+  const periodSeconds={'1m':60,'5m':300,'10m':600,'15m':900,'1h':3600,'4h':14400,'1d':86400,'1w':604800};
   function decorate(){
     if(entryLine){state.candleSeries.removePriceLine(entryLine);entryLine=null;}
     const active=recentRows.find(r=>r.result==='pending');
     if(showLines&&active)entryLine=state.candleSeries.createPriceLine({price:active.price,color:'#e4bd84',lineWidth:1,axisLabelVisible:true,title:active.direction});
-    if(!markerApi && showMarkers)markerApi=LightweightCharts.createSeriesMarkers(state.candleSeries,[]);
-    if(markerApi){
-      const bars=state.bars[state.selectedTf]||[];
-      const items=showMarkers?recentRows.filter(r=>['win','loss','tie'].includes(r.result)).map(r=>{
-        const bar=bars.findLast(b=>b.time<=r.time/1000);
-        return bar?{time:bar.time,position:r.direction==='HIGH'?'belowBar':'aboveBar',shape:'circle',color:r.result==='win'?'#7ee1b7':r.result==='loss'?'#f68fa4':'#d0bb91',text:r.direction}:null;
-      }).filter(Boolean).sort((a,b)=>a.time-b.time):[];
-      markerApi.setMarkers(items);
+    if(!markerApi && (showMarkers||showEntry))markerApi=LightweightCharts.createSeriesMarkers(state.candleSeries,[]);
+    if(!markerApi)return;
+    const bars=state.bars[state.selectedTf]||[],items=[];
+    const latest=recentRows[0];
+    for(const row of recentRows){
+      const entry=showEntry && row===latest;
+      const result=showMarkers && ['win','loss','tie'].includes(row.result);
+      if(!entry&&!result)continue;
+      const seconds=row.time/1000;
+      const bar=bars.findLast(b=>b.time<=seconds);
+      if(!bar||seconds>=bar.time+periodSeconds[state.selectedTf])continue;
+      const high=row.direction==='HIGH';
+      const outcome=result?{win:'ชนะ',loss:'แพ้',tie:'เสมอ'}[row.result]:'';
+      items.push({time:bar.time,position:high?'belowBar':'aboveBar',
+        shape:entry?(high?'arrowUp':'arrowDown'):'circle',
+        color:entry?(high?'#7ee1b7':'#ff94a8'):row.result==='win'?'#7ee1b7':row.result==='loss'?'#f68fa4':'#d0bb91',
+        text:[entry?'เข้า':'',row.direction,outcome].filter(Boolean).join(' ')});
     }
+    markerApi.setMarkers(items.sort((a,b)=>a.time-b.time));
   }
+  $('entry-marker').onclick=e=>{
+    showEntry=!showEntry;
+    e.currentTarget.setAttribute('aria-pressed',String(showEntry));
+    try {localStorage.setItem('btc10:show-entry',showEntry?'1':'0');} catch {}
+    decorate();
+  };
   $('order-lines').onclick=e=>{showLines=!showLines;e.currentTarget.setAttribute('aria-pressed',String(showLines));decorate();};
   $('markers').onclick=e=>{showMarkers=!showMarkers;e.currentTarget.setAttribute('aria-pressed',String(showMarkers));decorate();};
   $('fib-overlay-toggle').onclick=()=>setFibOverlayVisible(!state.fibOverlayVisible);
@@ -314,7 +333,7 @@ window.createMarketChart = function(SYMBOL) {
     state.selectedTf=tf; state.bars[tf]=arr;
     const last=arr.at(-1);
     if(full||changed||shownTime===null){state.candleSeries.setData(arr);decorate();}
-    else state.candleSeries.update(last);
+    else {state.candleSeries.update(last);if(shownTime!==last.time)decorate();}
     if(full||changed||shownTime!==last.time||Date.now()-indicatorsAt>1000){
       indicatorsAt=Date.now();
       for(const [series,period] of [[state.emaFast,8],[state.emaSlow,21]]){
