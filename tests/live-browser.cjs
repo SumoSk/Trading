@@ -8,10 +8,6 @@ async function check(type,options,name){
   try{
     const page=await browser.newPage(options);
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
-    if(!published)await page.addInitScript(()=>{
-      const Native=window.WebSocket;
-      window.WebSocket=class extends Native{constructor(...args){super(...args);window.testMarketSocket=this;}};
-    });
     const boundary=Date.UTC(2025,0,1,1),minute=60000;
     let peer;
     const sockets=new Set();
@@ -49,12 +45,9 @@ async function check(type,options,name){
       await tick(1000,boundary+600034,131.9);
       await tick(1001,boundary+600035,132);
       await page.waitForFunction(()=>document.querySelector('#result').textContent==='ชนะ');
-      const burst=await page.evaluate(({boundary})=>{
-        const ws=window.testMarketSocket,start=performance.now(),before=document.querySelector('#stats').textContent;
-        for(let i=0;i<12000;i++)ws.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({data:{e:'aggTrade',a:1002+i,T:boundary+600036+i/100,p:'132'}})}));
-        return {duration:performance.now()-start,stable:before===document.querySelector('#stats').textContent};
-      },{boundary});
-      assert.ok(burst.stable);console.log(name,'12,000 synchronous trade events; unchanged result counters');
+      for(let i=0;i<12000;i++)peer.send(JSON.stringify({data:{e:'aggTrade',a:1002+i,T:boundary+600036+Math.floor(i/100),p:i===11999?'132.37':'132'}}));
+      await page.waitForFunction(()=>document.querySelector('#price').textContent==='132.37');
+      console.log(name,'12,000 WebSocket trade events reached the final quote');
       const wins=await page.locator('#stats').textContent();assert.ok(wins.includes('ชนะ 1'));
       // A fresh trade alone cannot keep a decision from an old candle actionable.
       await page.clock.setSystemTime(boundary+660000);
