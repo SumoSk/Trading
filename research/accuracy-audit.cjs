@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const core = require('../engine/live.js');
+const core = require('../engine/btc10-v1.cjs');
 const start = Date.parse((process.argv[3] || '2026-09-10')+'T00:00:00Z');
 const day = 1440, minute = 60000, days = 90;
 const hold = 60 * day;

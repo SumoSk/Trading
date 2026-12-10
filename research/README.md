@@ -1,8 +1,12 @@
 # BTC10 live experiment
 
-The page at `index.html` runs BTC10-1.0. Legacy decisions and training scripts are loaded only by explicitly opening legacy or training pages. The anchor for source comparison and rollback is `archive/pre-shadow-rebuild-92bf317`. The original entry point is also retained as `legacy.html`. To roll back the site, restore the archived index on a new commit. Existing local history and IndexedDB stores are independent of the new `btc10-prospective-v1` journal.
+The live entry point runs BTC10-2.0, the fixed 30-minute VWAP reversion rule. The new prospective journal is `btc10-prospective-v2`. The Research page can export the separate BTC10-1.0 history from the same device. For a full pre-change checkout use `archive/btc10-v1-aa040c9`. The archived BTC10-1.0 implementation is `engine/btc10-v1.cjs`. The older ARIS workspace is available via `legacy.html`.
 
 ## Reproduction
+
+`node research/verify-vwap.cjs` replays the deployed and archived engines on identical BTCUSDT Futures minutes from April and May 2026. It checks every evaluated action against the audited VWAP rule before comparing non-overlapping signals. See `vwap-verification.json`. Live trade prices and candle-open proxies are recorded separately. The live result counters also score constant HIGH and LOW at the exact same entry and expiry.
+
+### Earlier BTC10-1.0 studies
 
 `node research/walk-forward.cjs` downloads Binance USD-M BTCUSDT minute klines for the eight prespecified four-day blocks and prints the report. Compare with `results.json`. No parameter selection is performed per fold. All candidate features precede entry. Each first-day majority label matures before testing. Each candidate trades at most once per 11 minutes. Equal exits are refunded for payout calculations. Gaps between folds do not contribute to consecutive losses.
 

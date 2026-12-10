@@ -1,5 +1,5 @@
 'use strict';
-const core = require('../engine/live.js');
+const core = require('../engine/btc10-v1.cjs');
 const dates = ["2025-01-15","2025-03-15","2025-05-15","2025-07-15","2025-09-15","2025-11-15","2026-01-15","2026-03-15"];
 const DAY = 86400000;
 function stats(rows) {

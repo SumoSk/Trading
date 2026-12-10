@@ -1,11 +1,11 @@
 /* BTCUSDT perpetual, one closed-minute decision per minute. Rules frozen before replay. */
 (function (root) {
   'use strict';
-  const VERSION = 'BTC10-1.0';
+  const VERSION = 'BTC10-2.0';
   const MINUTE = 60000;
   const HORIZON = 10 * MINUTE;
   const WINDOW = 31;
-  const side = n => n > 0 ? 'HIGH' : n < 0 ? 'LOW' : null;
+  const EXTENSION = 1.5;
   const median = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
   function valid(b) {
     return b && Number.isSafeInteger(b.t) && b.t % MINUTE === 0 &&
@@ -14,7 +14,7 @@
       b.v >= 0 && b.buy >= 0 && b.buy <= b.v;
   }
   function fromRest(r) {
-    return {t:+r[0], o:+r[1], h:+r[2], l:+r[3], c:+r[4], v:+r[5], buy:+r[9]};
+    return {t:+r[0], o:+r[1], h:+r[2], l:+r[3], c:+r[4], v:+r[5], buy:+r[9], quote:r[7]==null?NaN:+r[7]};
   }
   function assess(bars, boundary) {
     const b = bars.slice(-WINDOW);
@@ -26,29 +26,36 @@
     const ranges = prior.slice(1).map((x,i) => Math.max(x.h-x.l, Math.abs(x.h-prior[i].c), Math.abs(x.l-prior[i].c)));
     const scale = median(ranges);
     if (!(scale > 0)) return {...wait, reason:'ช่วงราคาย้อนหลังแคบเกินไป'};
-    const path = b.slice(-13);
-    const move = last.c-path[0].c;
-    const distance = path.slice(1).reduce((s,x,i) => s + Math.abs(x.c-path[i].c),0);
-    const efficiency = distance ? Math.abs(move)/distance : 0;
-    const sign = Math.sign(move);
-    const directional = efficiency >= .40 && Math.abs(move) >= 1.5*scale;
-    const shock = Math.max(last.h-last.l,Math.abs(last.c-prior.at(-1).c)) > 3*scale;
-    const recent = b.slice(-3);
-    const volume = recent.reduce((s,x)=>s+x.v,0);
-    const flow = volume ? 2*recent.reduce((s,x)=>s+x.buy,0)/volume-1 : null;
-    const evidence = {efficiency, move, scale, flow};
-    const view = {...wait, regime:shock?'shock':directional?'trend':'range',
-      direction:directional?side(move):null, evidence};
-    if (shock) return {...view, reason:'แท่งล่าสุดผันผวนผิดจากช่วงก่อนหน้า', waiting:'รอช่วงราคาแต่ละแท่งกลับมาปกติ'};
-    if (!directional) return {...view, reason:'ราคาแกว่งกลับไปมา หรือเคลื่อนสุทธิน้อย', waiting:'รอทิศทาง 12 นาทีชัดขึ้น'};
-    const zone = prior.slice(-8);
-    const broken = sign > 0 ? last.c > Math.max(...zone.map(x=>x.h)) : last.c < Math.min(...zone.map(x=>x.l));
-    const pullback = sign*(prior.at(-1).c-prior.at(-2).c) < 0 && sign*(last.c-prior.at(-2).c) > 0;
-    if (!broken && !pullback) return {...view,reason:'เห็นทิศทางแล้ว แต่ยังไม่มีจุดเข้า',waiting:'รอปิดทะลุกรอบ 8 แท่ง หรือย่อแล้วกลับผ่านราคาก่อนย่อ'};
-    if (flow === null || sign*flow < .05) return {...view,reason:'แรงซื้อขายเชิงรุกยังไม่ยืนยันทิศทาง',waiting:'รอแรงซื้อขาย 3 นาทีสนับสนุนฝั่งเดียวกับราคา'};
-    return {...view,action:side(move),setup:broken?'breakout':'reclaim',
-      reason:broken?'ปิดทะลุกรอบ 8 แท่ง พร้อมแรงซื้อขายสนับสนุน':'ราคากลับผ่านระดับก่อนย่อ พร้อมแรงซื้อขายสนับสนุน',
-      waiting:'รอราคาซื้อขายสดเพื่อบันทึกจุดเข้า'};
+    // USD-M quote turnover / BTC base volume gives the actual traded VWAP.
+    const recent = b.slice(-30);
+    if (recent.some(x => !Number.isFinite(x.quote) || x.quote < 0 ||
+        (x.v > 0 && x.quote <= 0) || (x.v === 0 && x.quote !== 0))) {
+      return {...wait, reason:'ข้อมูลมูลค่าซื้อขายของแท่งย้อนหลังยังไม่ครบ',
+        waiting:'รอแท่ง Futures ที่มีทั้งปริมาณ BTC และมูลค่า USDT'};
+    }
+    const totalVolume=recent.reduce((sum,x)=>sum+x.v,0);
+    const lastThree=recent.slice(-3);
+    const volume3=lastThree.reduce((sum,x)=>sum+x.v,0);
+    if (!(totalVolume>0 && volume3>0)) return {...wait,reason:'ยังไม่มีปริมาณซื้อขายเพียงพอสำหรับคำนวณ'};
+    const vwap=recent.reduce((sum,x)=>sum+x.quote,0)/totalVolume;
+    const distance=last.c-vwap;
+    const jump=last.c-prior.at(-1).c;
+    const threshold=EXTENSION*scale;
+    const evidence={vwap,scale,distance,jump,threshold,close:last.c,previous:prior.at(-1).c,
+      flow:2*lastThree.reduce((sum,x)=>sum+x.buy,0)/volume3-1};
+    if (Math.abs(distance)<=threshold) {
+      return {...wait,regime:'near',evidence,reason:'ราคาปิดยังอยู่ใกล้ราคาเฉลี่ยซื้อขาย 30 นาที',
+        waiting:'รอราคาห่างจากค่าเฉลี่ยเกิน 1.5 เท่าของช่วงราคาปกติ'};
+    }
+    const above=distance>0,regime=above?'above':'below';
+    const direction=above?'LOW':'HIGH';
+    if (Math.sign(jump)!==-Math.sign(distance)) {
+      return {...wait,regime,evidence,reason:above?'ราคายังอยู่สูงกว่า VWAP และแท่งล่าสุดยังไม่ปิดลง':'ราคายังอยู่ต่ำกว่า VWAP และแท่งล่าสุดยังไม่ปิดขึ้น',
+        waiting:above?'รอแท่งปิดต่ำกว่าแท่งก่อน ขณะที่ราคายังห่างเหนือ VWAP':'รอแท่งปิดสูงกว่าแท่งก่อน ขณะที่ราคายังห่างใต้ VWAP'};
+    }
+    return {action:direction,direction,regime,setup:'vwap-reversion',evidence,
+      reason:above?'ราคาห่างเหนือ VWAP และเริ่มปิดย้อนลง':'ราคาห่างใต้ VWAP และเริ่มปิดย้อนขึ้น',
+      waiting:'รอราคาซื้อขายสดภายใน 5 วินาทีหลังปิดแท่ง'};
   }
   function outcome(direction, entry, exit) {
     if (exit === entry) return 'tie';

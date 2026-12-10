@@ -11,7 +11,7 @@ async function check(type,options,name){
     const boundary=Date.UTC(2025,0,1,1),minute=60000;
     let peer;
     const sockets=new Set();
-    function raw(i){const t=boundary+(i-31)*minute,p=100+i;return [t,p,p+1,p,p+1,10,t+minute-1,100,10,8,80,0];}
+    function raw(i){const t=boundary+(i-31)*minute,p=100+i;return [t,p,p+1,p,p+1,10,t+minute-1,10*(p+.5),10,8,8*(p+.5),0];}
     async function send(d){peer.send(JSON.stringify({data:d}));}
     const tick=(a,T,p)=>send({e:'aggTrade',a,T,p:String(p)});
     if(!published){
@@ -20,7 +20,7 @@ async function check(type,options,name){
       await page.routeWebSocket('wss://fstream.binance.com/**',s=>{peer=s;sockets.add(s);s.onClose(()=>sockets.delete(s));});
     }
     await page.goto(base,{waitUntil:'domcontentloaded'});
-    await page.waitForFunction(()=>window.BTC10?.VERSION==='BTC10-1.0' && document.querySelector('#chart canvas'),{},{timeout:25000});
+    await page.waitForFunction(()=>window.BTC10?.VERSION==='BTC10-2.0' && document.querySelector('#chart canvas'),{},{timeout:25000});
     const box=await page.evaluate(()=>{
       const toolbar=document.querySelector('.dock'),children=[...toolbar.children].map(e=>e.getBoundingClientRect());
       return {page:document.documentElement.scrollWidth,viewport:innerWidth,chart:document.querySelector('#chart').clientWidth,
@@ -38,16 +38,18 @@ async function check(type,options,name){
       await page.waitForFunction(()=>!document.querySelector('#ohlc').textContent.includes('กำลัง'));
       await tick(1,boundary-10,130.9);
       await page.clock.setSystemTime(boundary+30);
-      await send({e:'kline',k:{i:'1m',t:boundary-minute,o:'130',h:'131',l:'130',c:'131',v:'10',V:'8',x:true}});
-      await tick(2,boundary+35,131);
-      await page.waitForFunction(()=>document.querySelector('#action').textContent==='HIGH');
+      await send({e:'kline',k:{i:'1m',t:boundary-minute,o:'130',h:'131',l:'129',c:'129.5',v:'10',V:'8',q:'1300',x:true}});
+      await tick(2,boundary+35,129.5);
+      await page.waitForFunction(()=>document.querySelector('#action').textContent==='LOW');
       await page.clock.setSystemTime(boundary+600034);
       await tick(1000,boundary+600034,131.9);
-      await tick(1001,boundary+600035,132);
+      await tick(1001,boundary+600035,129);
       await page.waitForFunction(()=>document.querySelector('#result').textContent==='ชนะ');
       for(let i=0;i<12000;i++)peer.send(JSON.stringify({data:{e:'aggTrade',a:1002+i,T:boundary+600036+Math.floor(i/100),p:i===11999?'132.37':'132'}}));
       await page.waitForFunction(()=>document.querySelector('#price').textContent==='132.37');
       console.log(name,'12,000 WebSocket trade events reached the final quote');
+      const controls=await page.locator('#controls').textContent();
+      assert.ok(controls.includes('HIGH ตลอดชนะ 0') && controls.includes('LOW ตลอดชนะ 1'));
       const wins=await page.locator('#stats').textContent();assert.ok(wins.includes('ชนะ 1'));
       // A fresh trade alone cannot keep a decision from an old candle actionable.
       await page.clock.setSystemTime(boundary+660000);

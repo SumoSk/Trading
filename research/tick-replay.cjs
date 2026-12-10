@@ -1,5 +1,5 @@
 'use strict';
-const core=require('../engine/live.js');
+const core=require('../engine/btc10-v1.cjs');
 const v5=require('../v5-research.js');
 // Input: Binance USD-M 1m kline rows and chronological [aggregateId, price, quantity, timeMs, buyerIsMaker] rows.
 function replay(raw,ticks,start,end){

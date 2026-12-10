@@ -1,7 +1,7 @@
 'use strict';
 window.openLiveJournal = async function() {
   const db=await new Promise((resolve,reject)=>{
-    const open=indexedDB.open('btc10-prospective-v1',1);
+    const open=indexedDB.open('btc10-prospective-v2',1);
     open.onupgradeneeded=()=>{
       open.result.createObjectStore('signals',{keyPath:'boundary'});
       open.result.createObjectStore('minutes',{keyPath:'slot'});
@@ -10,7 +10,7 @@ window.openLiveJournal = async function() {
     open.onsuccess=()=>resolve(open.result);open.onerror=()=>reject(open.error);
   });
   const request=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
-  const blank=()=>({last:null,win:0,loss:0,tie:0,missing:0});
+  const blank=()=>({last:null,win:0,loss:0,tie:0,missing:0,alwaysHigh:0,alwaysLow:0});
   function write(change){
     return new Promise((resolve,reject)=>{
       const tx=db.transaction(['signals','state','minutes'],'readwrite');
@@ -61,7 +61,11 @@ window.openLiveJournal = async function() {
       return write((tx,state)=>{
         if(!state.last||state.last.boundary!==row.boundary||state.last.result!=='pending')return false;
         Object.assign(state.last,result);tx.objectStore('signals').put(state.last);
-        state[result.result]++;return true;
+        state[result.result]++;
+        if(result.result==='win'||result.result==='loss'){
+          if(result.exit>row.price)state.alwaysHigh++;else state.alwaysLow++;
+        }
+        return true;
       });
     },
     close(){db.close();}

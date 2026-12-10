@@ -1,0 +1,23 @@
+{
+  "market": "Binance USD-M BTCUSDT perpetual",
+  "from": "2026-04-01",
+  "toInclusive": "2026-05-31",
+  "method": "Next bar open to open +10 minutes, no overlapping positions. Excludes ties from hit rate; assumes ties refunded. 1 unit per trade.",
+  "v1": {
+    "win": 1413,
+    "loss": 1602,
+    "tie": 1,
+    "alwaysHigh": 1522,
+    "alwaysLow": 1493,
+    "maxLoss": 11
+  },
+  "v2": {
+    "win": 2505,
+    "loss": 2293,
+    "tie": 7,
+    "alwaysHigh": 2405,
+    "alwaysLow": 2393,
+    "maxLoss": 9
+  },
+  "checked": 87799
+}
