@@ -96,7 +96,7 @@ function buildEstimate(openInterest,klines,nowMs){
 function create({chart,series,canvas,toggle,status,symbol}){
  const ctx=canvas?.getContext('2d');
  const store='aris-estimated-liq-visible:'+symbol;
- let visible=true,current=null,loading=false,disposed=false,drawTimer=0,pollTimer=null,observer=null,lastError='';
+ let visible=false,current=null,loading=false,disposed=false,drawTimer=0,pollTimer=null,observer=null,lastError='';
  try{const saved=localStorage.getItem(store);if(saved!==null)visible=saved!=='0';}catch{}
  function updateStatus(){
   toggle?.setAttribute('aria-pressed',String(visible));
@@ -192,12 +192,14 @@ function create({chart,series,canvas,toggle,status,symbol}){
   updateStatus();render();
   if(visible&&!current&&!loading)refresh();
  }
- toggle?.addEventListener('click',()=>setVisible(!visible));
+ const toggleVisible=()=>setVisible(!visible);
+ toggle?.addEventListener('click',toggleVisible);
  if(typeof ResizeObserver!=='undefined'&&canvas){observer=new ResizeObserver(render);observer.observe(canvas.parentElement);}
- pollTimer=setInterval(()=>{if(!document.hidden)refresh();},REFRESH_MS);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&visible)refresh();});
+ pollTimer=setInterval(()=>{if(visible&&!document.hidden)refresh();},REFRESH_MS);
+ const onVisibility=()=>{if(!document.hidden&&visible)refresh();};
+ document.addEventListener('visibilitychange',onVisibility);
  updateStatus();if(visible)refresh();
- return {render,refresh,setVisible,destroy(){disposed=true;clearInterval(pollTimer);clearTimeout(drawTimer);observer?.disconnect();}};
+ return {render,refresh,setVisible,destroy(){disposed=true;toggle?.removeEventListener('click',toggleVisible);document.removeEventListener('visibilitychange',onVisibility);clearInterval(pollTimer);clearTimeout(drawTimer);observer?.disconnect();}};
 }
 const api=Object.freeze({create,buildEstimate,normalizeInput,LEVERAGES,MAX_AGE_MS});
 root.ArisEstimatedLiq=api;

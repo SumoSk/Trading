@@ -1,7 +1,7 @@
 // Deterministic engineering checks. Synthetic fixtures are not market performance evidence.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const root=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8'),api=require('../v33.js');
-const html=read('index.html'),boot=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.includes("const DEFAULT_ENGINE_VERSION='ARIS-3.1.0'"));
+const html=read('legacy.html'),boot=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.includes("const DEFAULT_ENGINE_VERSION='ARIS-3.1.0'"));
 let checks=0;const pendingTests=[];
 function test(name,fn){const result=fn(),done=()=>{checks++;console.log('PASS '+name);};if(result?.then)pendingTests.push(result.then(done));else done();}
 const piv=(prices,d=1)=>prices.map((price,i)=>({id:'P'+i,time:i*600,i:i*10,price,type:(i%2===0)===(d>0)?'L':'H',provisional:false}));

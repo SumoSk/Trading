@@ -1,5 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
-const root=path.resolve(__dirname,'..'),html=fs.readFileSync(path.join(root,'index.html'),'utf8'),css=fs.readFileSync(path.join(root,'v33.css'),'utf8');
+const root=path.resolve(__dirname,'..'),html=fs.readFileSync(path.join(root,'legacy.html'),'utf8'),css=fs.readFileSync(path.join(root,'v33.css'),'utf8');
 const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(m=>m[1]);
 scripts.forEach(s=>new vm.Script(s));
 for(const f of ['v33-base.js','v33.js','v33-ui.js','training-engine-core.js','training-engine-registry.js'])new vm.Script(fs.readFileSync(path.join(root,f),'utf8'));

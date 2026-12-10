@@ -29,8 +29,8 @@ assert.equal(stale.available,false,'hide stale series');
 const flat=oi.map(x=>({...x,sumOpenInterest:'1000'}));
 assert.equal(buildEstimate(flat,candles,now).available,false,'no made-up clusters with no positive OI changes');
 assert.deepEqual(normalizeInput([],[],now),[]);
-const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
-for(const token of ['estimated-liquidation.js?v=20261120-r1','id="estimated-liq-canvas"',
+const html=['index.html','live-chart.js'].map(file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8')).join('\n');
+for(const token of ['estimated-liquidation.js"','id="estimated-liq-canvas"',
  'id="estimated-liq-toggle"','state.estimatedHeatmap?.render();','window.ArisEstimatedLiq.create(',
  'id="liq-heatmap-toggle"','state.heatmap?.add(']){
  assert.ok(html.includes(token),'missing integration '+token);

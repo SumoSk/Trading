@@ -17,7 +17,7 @@
   }
   function create({chart,series,canvas,toggle,status,symbol}){
     const tape=[],ctx=canvas?.getContext('2d');
-    let visible=true,scheduled=0,observer=null,disposed=false;
+    let visible=false,scheduled=0,observer=null,disposed=false;
     const store='aris-observed-liq-visible:'+symbol;
     try{const old=localStorage.getItem(store);if(old!==null)visible=old!=='0';}catch{}
     function updateStatus(){
@@ -91,12 +91,13 @@
       visible=!!v;try{localStorage.setItem(store,visible?'1':'0');}catch{}
       updateStatus();render();
     }
-    toggle?.addEventListener('click',()=>setVisible(!visible));
+    const toggleVisible=()=>setVisible(!visible);
+ toggle?.addEventListener('click',toggleVisible);
     if(typeof ResizeObserver!=='undefined'){
       observer=new ResizeObserver(render);observer.observe(canvas.parentElement);
     }
     updateStatus();render();
-    return{add,render,setVisible,destroy(){disposed=true;clearTimeout(scheduled);observer?.disconnect();}};
+    return{add,render,setVisible,destroy(){disposed=true;toggle?.removeEventListener('click',toggleVisible);clearTimeout(scheduled);observer?.disconnect();}};
   }
   const api=Object.freeze({create,clustersFromSnapshots,LOOKBACK_MS});
   root.ArisLiquidationHeatmap=api;

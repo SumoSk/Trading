@@ -21,8 +21,8 @@ assert.equal(clusters[1].notional,5000);
 assert.equal(clusters[1].count,2);
 assert.deepEqual(clustersFromSnapshots([],now,100000),[]);
 assert.deepEqual(clustersFromSnapshots(testEvents,now,0),[]);
-const html=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
-for(const token of ['liquidation-heatmap.js?v=20261120-r1',
+const html=['index.html','live-chart.js'].map(file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8')).join('\n');
+for(const token of ['liquidation-heatmap.js"',
  'id="liq-heatmap-canvas"','id="liq-heatmap-toggle"',
  'state.heatmap?.add(','state.heatmap?.render();','window.ArisLiquidationHeatmap.create(']){
  assert.ok(html.includes(token),'Missing graph connection: '+token);

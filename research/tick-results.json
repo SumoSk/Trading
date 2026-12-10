@@ -1,0 +1,47 @@
+{
+  "start": "2026-12-09T23:00:00.000Z",
+  "end": "2026-12-10T00:00:00.000Z",
+  "trades": 88468,
+  "firstId": 3616368451,
+  "lastId": 3616456918,
+  "newSignals": [
+    {
+      "direction": "LOW",
+      "boundary": 1796857560000,
+      "price": 50221.6,
+      "time": 1796857560117,
+      "expires": 1796858160117,
+      "result": "win",
+      "exit": 50215.2,
+      "exitTime": 1796858160233
+    },
+    {
+      "direction": "HIGH",
+      "boundary": 1796858820000,
+      "price": 50371.2,
+      "time": 1796858820002,
+      "expires": 1796859420002,
+      "result": "win",
+      "exit": 50397.2,
+      "exitTime": 1796859420050
+    },
+    {
+      "direction": "LOW",
+      "boundary": 1796860560000,
+      "price": 50408.1,
+      "time": 1796860560094,
+      "expires": 1796861160094,
+      "result": "pending"
+    }
+  ],
+  "aris5": {
+    "correct": 0,
+    "incorrect": 0,
+    "equal": 0,
+    "missing": 0,
+    "pending": 0,
+    "n": 0,
+    "rate": null
+  },
+  "notes": "Same trades, contiguous IDs. Closed candles assumed observable at minute boundary; exchange publication latency unavailable. V5 observed every >=1s; no synthetic flow. Pending trades censored."
+}

@@ -1,0 +1,453 @@
+{
+  "version": "BTC10-1.0",
+  "source": "Binance USDⓈ-M BTCUSDT 1m futures klines",
+  "dates": [
+    "2025-01-15",
+    "2025-03-15",
+    "2025-05-15",
+    "2025-07-15",
+    "2025-09-15",
+    "2025-11-15",
+    "2026-01-15",
+    "2026-03-15"
+  ],
+  "method": "First day calibration for majority baseline, next three days OOS. Frozen candidate. Next-open to open +10m proxy. 11-minute spacing. Payout is net on wins, ties refunded.",
+  "candles": 46080,
+  "folds": [
+    {
+      "start": "2025-01-15",
+      "candidate": {
+        "total": 168,
+        "win": 81,
+        "loss": 87,
+        "tie": 0,
+        "rate": 0.48214285714285715,
+        "maxLoss": 6,
+        "unitsAt80": -22.200000000000003,
+        "unitsAt85": -18.150000000000006,
+        "unitsAt90": -14.099999999999994
+      },
+      "baseline": {
+        "total": 168,
+        "win": 88,
+        "loss": 80,
+        "tie": 0,
+        "rate": 0.5238095238095238,
+        "maxLoss": 6,
+        "unitsAt80": -9.599999999999994,
+        "unitsAt85": -5.200000000000003,
+        "unitsAt90": -0.7999999999999972
+      },
+      "exposure": {
+        "trend": 1135,
+        "shock": 118,
+        "range": 3057
+      },
+      "waits": {
+        "trend": 243,
+        "pending": 1680,
+        "range": 2167,
+        "shock": 52
+      }
+    },
+    {
+      "start": "2025-03-15",
+      "candidate": {
+        "total": 157,
+        "win": 70,
+        "loss": 87,
+        "tie": 0,
+        "rate": 0.445859872611465,
+        "maxLoss": 6,
+        "unitsAt80": -31,
+        "unitsAt85": -27.5,
+        "unitsAt90": -24
+      },
+      "baseline": {
+        "total": 157,
+        "win": 78,
+        "loss": 79,
+        "tie": 0,
+        "rate": 0.4968152866242038,
+        "maxLoss": 4,
+        "unitsAt80": -16.599999999999994,
+        "unitsAt85": -12.700000000000003,
+        "unitsAt90": -8.799999999999997
+      },
+      "exposure": {
+        "range": 3283,
+        "shock": 129,
+        "trend": 898
+      },
+      "waits": {
+        "range": 2294,
+        "shock": 81,
+        "pending": 1570,
+        "trend": 208
+      }
+    },
+    {
+      "start": "2025-05-15",
+      "candidate": {
+        "total": 153,
+        "win": 65,
+        "loss": 87,
+        "tie": 1,
+        "rate": 0.4276315789473684,
+        "maxLoss": 6,
+        "unitsAt80": -35,
+        "unitsAt85": -31.75,
+        "unitsAt90": -28.5
+      },
+      "baseline": {
+        "total": 153,
+        "win": 75,
+        "loss": 77,
+        "tie": 1,
+        "rate": 0.4934210526315789,
+        "maxLoss": 9,
+        "unitsAt80": -17,
+        "unitsAt85": -13.25,
+        "unitsAt90": -9.5
+      },
+      "exposure": {
+        "range": 2977,
+        "trend": 1142,
+        "shock": 191
+      },
+      "waits": {
+        "range": 2179,
+        "trend": 309,
+        "shock": 139,
+        "pending": 1530
+      }
+    },
+    {
+      "start": "2025-07-15",
+      "candidate": {
+        "total": 174,
+        "win": 85,
+        "loss": 89,
+        "tie": 0,
+        "rate": 0.4885057471264368,
+        "maxLoss": 7,
+        "unitsAt80": -21,
+        "unitsAt85": -16.75,
+        "unitsAt90": -12.5
+      },
+      "baseline": {
+        "total": 174,
+        "win": 83,
+        "loss": 91,
+        "tie": 0,
+        "rate": 0.47701149425287354,
+        "maxLoss": 6,
+        "unitsAt80": -24.599999999999994,
+        "unitsAt85": -20.450000000000003,
+        "unitsAt90": -16.299999999999997
+      },
+      "exposure": {
+        "range": 2925,
+        "trend": 1264,
+        "shock": 121
+      },
+      "waits": {
+        "range": 2098,
+        "trend": 231,
+        "pending": 1740,
+        "shock": 67
+      }
+    },
+    {
+      "start": "2025-09-15",
+      "candidate": {
+        "total": 167,
+        "win": 83,
+        "loss": 84,
+        "tie": 0,
+        "rate": 0.49700598802395207,
+        "maxLoss": 6,
+        "unitsAt80": -17.599999999999994,
+        "unitsAt85": -13.450000000000003,
+        "unitsAt90": -9.299999999999997
+      },
+      "baseline": {
+        "total": 167,
+        "win": 80,
+        "loss": 87,
+        "tie": 0,
+        "rate": 0.47904191616766467,
+        "maxLoss": 10,
+        "unitsAt80": -23,
+        "unitsAt85": -19,
+        "unitsAt90": -15
+      },
+      "exposure": {
+        "range": 2963,
+        "trend": 1116,
+        "shock": 231
+      },
+      "waits": {
+        "range": 2096,
+        "trend": 265,
+        "pending": 1666,
+        "shock": 116
+      }
+    },
+    {
+      "start": "2025-11-15",
+      "candidate": {
+        "total": 171,
+        "win": 85,
+        "loss": 86,
+        "tie": 0,
+        "rate": 0.49707602339181284,
+        "maxLoss": 6,
+        "unitsAt80": -18,
+        "unitsAt85": -13.75,
+        "unitsAt90": -9.5
+      },
+      "baseline": {
+        "total": 171,
+        "win": 86,
+        "loss": 85,
+        "tie": 0,
+        "rate": 0.5029239766081871,
+        "maxLoss": 8,
+        "unitsAt80": -16.200000000000003,
+        "unitsAt85": -11.900000000000006,
+        "unitsAt90": -7.599999999999994
+      },
+      "exposure": {
+        "range": 3007,
+        "trend": 1177,
+        "shock": 126
+      },
+      "waits": {
+        "range": 2089,
+        "pending": 1710,
+        "trend": 283,
+        "shock": 57
+      }
+    },
+    {
+      "start": "2026-01-15",
+      "candidate": {
+        "total": 144,
+        "win": 64,
+        "loss": 80,
+        "tie": 0,
+        "rate": 0.4444444444444444,
+        "maxLoss": 7,
+        "unitsAt80": -28.799999999999997,
+        "unitsAt85": -25.6,
+        "unitsAt90": -22.4
+      },
+      "baseline": {
+        "total": 144,
+        "win": 67,
+        "loss": 77,
+        "tie": 0,
+        "rate": 0.4652777777777778,
+        "maxLoss": 8,
+        "unitsAt80": -23.4,
+        "unitsAt85": -20.050000000000004,
+        "unitsAt90": -16.699999999999996
+      },
+      "exposure": {
+        "range": 2740,
+        "shock": 522,
+        "trend": 1048
+      },
+      "waits": {
+        "range": 1981,
+        "shock": 368,
+        "pending": 1433,
+        "trend": 384
+      }
+    },
+    {
+      "start": "2026-03-15",
+      "candidate": {
+        "total": 154,
+        "win": 77,
+        "loss": 77,
+        "tie": 0,
+        "rate": 0.5,
+        "maxLoss": 6,
+        "unitsAt80": -15.399999999999999,
+        "unitsAt85": -11.549999999999997,
+        "unitsAt90": -7.700000000000003
+      },
+      "baseline": {
+        "total": 154,
+        "win": 81,
+        "loss": 73,
+        "tie": 0,
+        "rate": 0.525974025974026,
+        "maxLoss": 6,
+        "unitsAt80": -8.200000000000003,
+        "unitsAt85": -4.150000000000006,
+        "unitsAt90": -0.09999999999999432
+      },
+      "exposure": {
+        "range": 3042,
+        "trend": 1136,
+        "shock": 132
+      },
+      "waits": {
+        "range": 2210,
+        "pending": 1533,
+        "trend": 330,
+        "shock": 83
+      }
+    }
+  ],
+  "groups": {
+    "HIGH": {
+      "total": 627,
+      "win": 294,
+      "loss": 332,
+      "tie": 1,
+      "rate": 0.4696485623003195,
+      "maxLoss": 7,
+      "unitsAt80": -96.79999999999998,
+      "unitsAt85": -82.1,
+      "unitsAt90": -67.39999999999998
+    },
+    "LOW": {
+      "total": 661,
+      "win": 316,
+      "loss": 345,
+      "tie": 0,
+      "rate": 0.47806354009077157,
+      "maxLoss": 9,
+      "unitsAt80": -92.19999999999999,
+      "unitsAt85": -76.40000000000003,
+      "unitsAt90": -60.599999999999966
+    },
+    "breakout": {
+      "total": 1078,
+      "win": 512,
+      "loss": 565,
+      "tie": 1,
+      "rate": 0.4753946146703807,
+      "maxLoss": 7,
+      "unitsAt80": -155.39999999999998,
+      "unitsAt85": -129.8,
+      "unitsAt90": -104.19999999999999
+    },
+    "reclaim": {
+      "total": 210,
+      "win": 98,
+      "loss": 112,
+      "tie": 0,
+      "rate": 0.4666666666666667,
+      "maxLoss": 9,
+      "unitsAt80": -33.599999999999994,
+      "unitsAt85": -28.700000000000003,
+      "unitsAt90": -23.799999999999997
+    },
+    "trend": {
+      "total": 1288,
+      "win": 610,
+      "loss": 677,
+      "tie": 1,
+      "rate": 0.473970473970474,
+      "maxLoss": 7,
+      "unitsAt80": -189,
+      "unitsAt85": -158.5,
+      "unitsAt90": -128
+    },
+    "range": {
+      "total": 0,
+      "win": 0,
+      "loss": 0,
+      "tie": 0,
+      "rate": null,
+      "maxLoss": 0,
+      "unitsAt80": 0,
+      "unitsAt85": 0,
+      "unitsAt90": 0
+    },
+    "shock": {
+      "total": 0,
+      "win": 0,
+      "loss": 0,
+      "tie": 0,
+      "rate": null,
+      "maxLoss": 0,
+      "unitsAt80": 0,
+      "unitsAt85": 0,
+      "unitsAt90": 0
+    },
+    "unready": {
+      "total": 0,
+      "win": 0,
+      "loss": 0,
+      "tie": 0,
+      "rate": null,
+      "maxLoss": 0,
+      "unitsAt80": 0,
+      "unitsAt85": 0,
+      "unitsAt90": 0
+    }
+  },
+  "models": {
+    "rows": {
+      "total": 1288,
+      "win": 610,
+      "loss": 677,
+      "tie": 1,
+      "rate": 0.473970473970474,
+      "maxLoss": 7,
+      "unitsAt80": -189,
+      "unitsAt85": -158.5,
+      "unitsAt90": -128
+    },
+    "allMajority": {
+      "total": 3136,
+      "win": 1583,
+      "loss": 1551,
+      "tie": 2,
+      "rate": 0.5051052967453733,
+      "maxLoss": 11,
+      "unitsAt80": -284.5999999999999,
+      "unitsAt85": -205.45000000000005,
+      "unitsAt90": -126.29999999999995
+    },
+    "allMomentum": {
+      "total": 3136,
+      "win": 1545,
+      "loss": 1589,
+      "tie": 2,
+      "rate": 0.4929802169751117,
+      "maxLoss": 9,
+      "unitsAt80": -353,
+      "unitsAt85": -275.75,
+      "unitsAt90": -198.5
+    },
+    "matchedMajority": {
+      "total": 1288,
+      "win": 638,
+      "loss": 649,
+      "tie": 1,
+      "rate": 0.49572649572649574,
+      "maxLoss": 10,
+      "unitsAt80": -138.59999999999997,
+      "unitsAt85": -106.70000000000005,
+      "unitsAt90": -74.79999999999995
+    },
+    "matchedMomentum": {
+      "total": 1288,
+      "win": 607,
+      "loss": 680,
+      "tie": 1,
+      "rate": 0.4716394716394716,
+      "maxLoss": 7,
+      "unitsAt80": -194.39999999999998,
+      "unitsAt85": -164.05000000000007,
+      "unitsAt90": -133.69999999999993
+    }
+  }
+}
