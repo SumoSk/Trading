@@ -136,9 +136,10 @@
       waitRecord(c,'ราคาเข้าไม่สดหรือข้อมูลซื้อขายขาดช่วง','รอจุดเข้าใหม่');return;
     }
     if(!BTC10.entryOK(c.view,c.close,tick.p)){waitRecord(c,'ราคาขยับพ้นจุดเข้าหลังแท่งปิด','รอจุดเข้าใหม่');return;}
+    const entryEpoch=epoch;
     void (async()=>{
       await changed(journal.record(c.boundary,c.view,tick));
-      if(!closed&&lastBoundary===c.boundary&&latest?.boundary===c.boundary&&ws?.readyState===1&&!storageError)
+      if(!closed&&entryEpoch===epoch&&lastBoundary===c.boundary&&latest?.boundary===c.boundary&&ws?.readyState===1&&!storageError)
         show(c.view,c.view.action,c.view.reason,'รอวัดผลเวลา '+clock(latest.expires)+' น.');
     })();
   }
@@ -199,6 +200,7 @@
     if(lastTick){set('price',price(lastTick.p));feed(fresh?'ข้อมูลสด':'ราคาไม่อัปเดต',!!fresh);}
     if(ws&&now-lastEvent>25000){connect();return;}
     if(!fresh&&view){unavailable('ราคาซื้อขายล่าสุดเก่าเกิน 5 วินาที');}
+    else if(view&&now>lastBoundary+65000){unavailable('ยังไม่ได้รับแท่งปิดรอบล่าสุด');}
     if(pendingEntry&&now>pendingEntry.boundary+5000){const c=pendingEntry;pendingEntry=null;waitRecord(c,'หมดเวลารอราคาเข้า','รอแท่งถัดไป');}
     if(latest?.result==='pending'){
       const sec=Math.max(0,Math.ceil((latest.expires-now)/1000));
@@ -206,6 +208,7 @@
       if(now>latest.expires+20000&&!settling&&journal){settling=true;void changed(journal.resolve(latest,{result:'missing'})).finally(()=>{settling=false;});}
     }
   },250);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!closed){rebuild=true;dirty=true;void refresh();}});
   window.addEventListener('pagehide',()=>{closed=true;disconnect();clearInterval(timer);for(const c of requests.values())c.abort();chart.destroy();channel?.close();journal?.close();},{once:true});
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 })().catch(error=>{document.getElementById('feed').textContent='เปิดหน้าตลาดไม่สำเร็จ';document.getElementById('reason').textContent=error.message;});
