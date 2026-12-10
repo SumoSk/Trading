@@ -30,12 +30,88 @@
     if(cached.length){histories.set('1m',cached);finalBars.push(...cached.slice(-BTC10.WINDOW-2));savedMinute=cached.at(-1).t;dirty=true;}
   }catch{}
 
+  // Read-only market commentary. Never writes the decision, journal or order-entry state.
+  const intelligence=document.createElement('section');
+  intelligence.className='btc-insight wide';
+  intelligence.setAttribute('aria-label','วิเคราะห์ตลาดต่อเนื่อง');
+  intelligence.innerHTML='<div class="btc-insight-head"><b>BTC10 · วิเคราะห์ตลาดต่อเนื่อง</b><small id="insight-clock">รอข้อมูล</small></div><strong id="insight-title">กำลังเชื่อมต่อตลาด</strong><p id="insight-story">รอแท่งเทียนและราคาซื้อขายสด</p><div class="btc-insight-grid"><div><small>ความชัดของทิศทาง</small><b id="insight-eff">—</b><div class="btc-meter"><i id="insight-eff-bar"></i><em style="left:40%"></em></div><small>เกณฑ์ ≥ 40%</small></div><div><small>ระยะเคลื่อนเทียบช่วงปกติ</small><b id="insight-move">—</b><small>เกณฑ์ ≥ 1.5 เท่า</small></div><div><small>แรงซื้อขายสุทธิ 3 นาที</small><b id="insight-flow">—</b><div class="btc-meter btc-flow-meter"><i id="insight-flow-bar"></i><em style="left:50%"></em></div><small>เกณฑ์ ≥ 5% ตามทิศทาง</small></div></div><div class="btc-insight-live"><small>แท่ง 1 นาทีที่กำลังก่อตัว · ไม่ใช่สัญญาณ</small><b id="insight-preview">—</b><span id="insight-tick">—</span></div><small id="insight-next">ประเมินสัญญาณจริงเมื่อแท่งปิด</small><small>ตัวเลขคือค่าจากกฎ BTC10 ไม่ใช่โอกาสชนะ</small>';
+  document.querySelector('.context').append(intelligence);
+  const directionLabel=$('direction').previousElementSibling;
+  if(directionLabel)directionLabel.textContent='แนวโน้มราคา 12 นาที';
+  const insightStyle=document.createElement('style');
+  insightStyle.textContent=`
+    .context .btc-insight{display:grid;gap:10px;padding:14px;border:1px solid #30434d;border-radius:12px;background:#0e1821;min-width:0}
+    .context .btc-insight-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+    .btc-insight-head b{font-size:12px;letter-spacing:.03em;color:#83d7c1}
+    #insight-title{font-size:clamp(16px,1.8vw,21px);line-height:1.4;color:#eaf1f3}
+    #insight-story{margin:0;color:#b9cbd3;font-size:13px;overflow-wrap:anywhere}
+    .context .btc-insight-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .context .btc-insight-grid>div{padding:10px;background:#16232d;border:1px solid #283a46;border-radius:8px;gap:4px;min-width:0}
+    .btc-insight-grid b{font-size:17px;overflow-wrap:anywhere}
+    .btc-insight-grid small{font-size:11px}
+    .context .btc-meter{display:block;position:relative;background:#293b47;height:6px;border-radius:8px;overflow:hidden;margin:3px 0}
+    .btc-meter i{display:block;height:100%;width:0;background:#82d9bf;border-radius:8px}
+    .btc-meter em{position:absolute;top:0;bottom:0;width:2px;background:#e5e9ed;opacity:.8}
+    .btc-flow-meter i{position:absolute;left:50%}
+    .context .btc-insight-live{border-top:1px solid #293b47;padding-top:9px;gap:4px}
+    #insight-preview{font-size:13px}#insight-tick{font-size:12px;color:#b9cbd3}#insight-next{color:#eac491}
+    @media(max-width:600px){.context .btc-insight{padding:11px;gap:8px}.context .btc-insight-grid{gap:5px}.context .btc-insight-grid>div{padding:7px}.btc-insight-grid b{font-size:14px}.btc-insight-grid small{font-size:10px}}
+  `;
+  document.head.append(insightStyle);
+  let insightView=null,insightAction='WAIT',insightReason='',insightWaiting='',openMinute=null,lastInsight=0;
+  const signed=n=>Number.isFinite(n)?(n>0?'+':'')+price(n):'—';
+  function marketTitle(v){
+    if(v?.regime==='shock')return 'ตลาดผันผวนผิดปกติ';
+    if(v?.regime==='range')return 'ตลาดยังไม่มีทิศทางชัดเจน';
+    if(v?.regime==='trend')return v.direction==='HIGH'?'ตลาดมีแนวโน้มขึ้น':'ตลาดมีแนวโน้มลง';
+    return 'ข้อมูลยังไม่พร้อมประเมิน';
+  }
+  function renderInsight(now=Date.now()){
+    const v=insightView,e=v?.evidence;
+    const fresh=!!(lastTick&&Math.abs(now-lastTick.t)<=5000&&ws?.readyState===1);
+    set('insight-title',marketTitle(v));
+    set('insight-clock',v&&lastBoundary?'แท่งปิด '+clock(lastBoundary)+' น.':'รอข้อมูลยืนยัน');
+    let story=insightReason||'รอข้อมูล Futures ที่ต่อเนื่อง';
+    if(e){
+      const movement=e.move>0?'ขึ้น':e.move<0?'ลง':'ไม่เปลี่ยน';
+      const flow=e.flow===null?'ยังไม่มีข้อมูลแรงซื้อขาย':e.flow>0?'แรงซื้อสุทธิมากกว่าแรงขาย':e.flow<0?'แรงขายสุทธิมากกว่าแรงซื้อ':'แรงซื้อและขายสมดุล';
+      story='ใน 12 นาที ราคาสุทธิ '+movement+' '+price(Math.abs(e.move))+' USDT · '+flow+' · '+story;
+    }
+    set('insight-story',story);
+    set('insight-eff',e?(100*e.efficiency).toFixed(1)+'%':'—');
+    $('insight-eff-bar').style.width=e?Math.min(100,100*e.efficiency)+'%':'0%';
+    $('insight-eff-bar').style.background=e&&e.efficiency>=.4?'#82d9bf':'#eac491';
+    set('insight-move',e?(Math.abs(e.move)/e.scale).toFixed(2)+'×':'—');
+    const flow=e?.flow;
+    set('insight-flow',Number.isFinite(flow)?(flow>0?'+':'')+(100*flow).toFixed(1)+'%':'—');
+    const bar=$('insight-flow-bar');
+    bar.style.left=Number.isFinite(flow)&&flow<0?(50+50*flow)+'%':'50%';
+    bar.style.width=Number.isFinite(flow)?50*Math.abs(flow)+'%':'0%';
+    bar.style.background=flow<0?'#ff95a7':'#82d9bf';
+    // A provisional assessment uses the very same engine on an unfinished bar.
+    // It is never passed to capture(), finalMinute() or the journal.
+    const b=openMinute;
+    const current=!!(symbol==='BTCUSDT'&&fresh&&b&&now>=b.t&&now<b.t+BTC10.MINUTE&&now-b._seen<=5000);
+    if(current){
+      const prior=finalBars.filter(x=>x.t<b.t).slice(-(BTC10.WINDOW-1));
+      const preview=BTC10.assess([...prior,b],b.t+BTC10.MINUTE);
+      set('insight-preview',preview.evidence?marketTitle(preview)+' · '+preview.reason:'รอแท่งปิดย้อนหลังครบ');
+      const seconds=Math.max(0,Math.ceil((b.t+BTC10.MINUTE-now)/1000));
+      set('insight-tick','ราคาล่าสุด '+price(lastTick.p)+' · จากราคาเปิด '+signed(lastTick.p-b.o)+' USDT · เหลือ '+seconds+' วินาทีก่อนปิดแท่ง');
+    }else{
+      set('insight-preview',symbol!=='BTCUSDT'?'รองรับ BTCUSDT เท่านั้น':'รอแท่งสดและราคาที่ต่อเนื่อง');
+      set('insight-tick','—');
+    }
+    set('insight-next',(insightAction==='WAIT'?'กำลังรอ: ':'สถานะ: ')+(insightWaiting||'รอข้อมูลสด'));
+  }
   function show(view,action,reason,waiting){
     set('action',action);$('action').dataset.side=action;
     set('regime',regimeText[view?.regime]||'รอข้อมูล');
     set('direction',view?.direction==='HIGH'?'มองขึ้น':view?.direction==='LOW'?'มองลง':'ยังไม่ชัด');
     set('reason',reason||view?.reason||'กำลังเตรียมข้อมูล');
     set('waiting',waiting||view?.waiting||'รอข้อมูลสด');
+    insightView=view;insightAction=action;insightReason=reason||view?.reason||'กำลังเตรียมข้อมูล';insightWaiting=waiting||view?.waiting||'รอข้อมูลสด';
+    renderInsight();
     const e=view?.evidence;
     set('evidence',e?'ระยะสุทธิ 12 นาที '+price(e.move)+' USDT · ช่วงปกติ '+price(e.scale)+' USDT · แรงซื้อขายสุทธิ '+(e.flow===null?'—':(100*e.flow).toFixed(1)+'%'):'—');
   }
@@ -167,6 +243,10 @@
     if(interval!=='1m'&&interval!==chartFeed)return;
     const b={t:+k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,buy:+k.V,_seen:Date.now()};
     if(!BTC10.valid(b))return;
+    if(interval==='1m'){
+      if(k.x){if(openMinute&&openMinute.t<=b.t)openMinute=null;}
+      else if(!openMinute||b.t>=openMinute.t)openMinute=b;
+    }
     if(!histories.has(interval))histories.set(interval,[]);
     insert(histories.get(interval),b);
     if(interval===chartFeed){dirty=true;if($('chart-status').textContent.includes('โหลดประวัติไม่ได้'))set('chart-status','ใช้แท่ง Futures สดและประวัติที่มีในเครื่อง');}
@@ -179,7 +259,7 @@
   function disconnect(){
     epoch++;clearTimeout(retry);retry=null;
     if(ws){ws.onclose=ws.onmessage=ws.onerror=ws.onopen=null;ws.close();ws=null;}
-    lastTick=null;previous=null;pendingEntry=null;
+    lastTick=null;previous=null;pendingEntry=null;openMinute=null;
   }
   function connect(){
     disconnect();if(closed)return;
@@ -216,6 +296,7 @@
     if(!fresh&&view){unavailable('ราคาซื้อขายล่าสุดเก่าเกิน 5 วินาที');}
     else if(view&&now>lastBoundary+65000){unavailable('ยังไม่ได้รับแท่งปิดรอบล่าสุด');}
     if(pendingEntry&&now>pendingEntry.boundary+5000){const c=pendingEntry;pendingEntry=null;waitRecord(c,'หมดเวลารอราคาเข้า','รอแท่งถัดไป');}
+    if(now-lastInsight>=1000&&!document.hidden){lastInsight=now;renderInsight(now);}
     if(latest?.result==='pending'){
       const sec=Math.max(0,Math.ceil((latest.expires-now)/1000));
       set('countdown',Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'));
