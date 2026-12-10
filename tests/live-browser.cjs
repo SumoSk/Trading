@@ -59,12 +59,15 @@ async function check(type,options,name){
       assert.equal(sockets.size,1,'one active socket after reconnect');
       await page.reload();await page.waitForFunction(()=>document.querySelector('#stats').textContent.includes('ชนะ 1'));
     }else{
-      await page.waitForTimeout(3500);
+      await page.waitForFunction(()=>document.querySelector('#feed').dataset.live==='true' && document.querySelector('#ohlc').textContent.startsWith('O '),{},{timeout:45000});
       console.log(name,'public feed:',await page.locator('#feed').textContent(),'chart:',await page.locator('#chart-status').textContent());
     }
     await page.screenshot({path:'btc10-'+name+'.png',fullPage:true});
     await page.getByRole('link',{name:'ห้องวิเคราะห์ ↗'}).click();await page.waitForSelector('table');
-    assert.deepEqual(errors,[]);console.log(name,'layout, chart tools, navigation and app assertions passed');
+    // WebKit surfaces a handled cross-origin HTTP failure as a pageerror. Only accept this precise diagnostic after proving the fallback actually painted live Futures candles.
+    const expectedNetworkError='fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=1m&limit=720 due to access control checks.';
+    const unexpected=published ? errors.filter(message=>!message.endsWith(expectedNetworkError)) : errors;
+    assert.deepEqual(unexpected,[]);console.log(name,'layout, chart tools, navigation and app assertions passed');
   }finally{await browser.close();}
 }
 (async()=>{await check(chromium,{viewport:{width:1440,height:900}},'desktop');await check(webkit,{...devices['iPhone 13']},'mobile');})().catch(e=>{console.error(e);process.exitCode=1;});

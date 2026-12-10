@@ -15,7 +15,21 @@
   let view=null,pendingEntry=null,previous=null,lastTick=null,lastEvent=0,settling=false;
   let ws=null,retry=null,backoff=1000,epoch=0,sequence=1,tf='1m',chartFeed='1m';
   let lastBoundary=0,lastDraw=0,dirty=false,rebuild=true,snapshotId=0;
-  const histories=new Map(),requests=new Map(),finalBars=[];
+  const histories=new Map(),requests=new Map(),finalBars=[],attempts=new Map();
+  const cacheKey='btc10:closed:'+symbol;let savedMinute=0;
+  function stash(force=false){
+    const latest=finalBars.at(-1)?.t;
+    if(!latest||latest===savedMinute||(!force&&latest-savedMinute<300000))return;
+    const closed=(histories.get('1m')||[]).filter(b=>b.t<=latest).slice(-300);
+    if(!closed.length)return;
+    try{localStorage.setItem(cacheKey,JSON.stringify(closed));savedMinute=latest;}catch{}
+  }
+  try{
+    const data=JSON.parse(localStorage.getItem(cacheKey)||'[]'), now=Date.now();
+    const cached=Array.isArray(data)?data.filter(b=>BTC10.valid(b)&&b.t+60000<=now&&now-b.t<86400000).slice(-300):[];
+    if(cached.length){histories.set('1m',cached);finalBars.push(...cached.slice(-BTC10.WINDOW-2));savedMinute=cached.at(-1).t;dirty=true;}
+  }catch{}
+
   function show(view,action,reason,waiting){
     set('action',action);$('action').dataset.side=action;
     set('regime',regimeText[view?.regime]||'รอข้อมูล');
@@ -84,7 +98,7 @@
   }
   async function seed(interval){
     requests.get(interval)?.abort();
-    const controller=new AbortController();requests.set(interval,controller);
+    const controller=new AbortController();requests.set(interval,controller);attempts.set(interval,Date.now());
     const timer=setTimeout(()=>controller.abort(),12000), started=Date.now();
     try{
       const url='https://fapi.binance.com/fapi/v1/klines?symbol='+symbol+'&interval='+interval+'&limit=720';
@@ -100,14 +114,14 @@
       if(interval==='1m'){
         const complete=raw.filter(r=>+r[6]<started).map(BTC10.fromRest).filter(BTC10.valid);
         const joined=merge(complete,finalBars.filter(b=>b.t>=(complete.at(-1)?.t??0)),BTC10.WINDOW+2);
-        finalBars.splice(0,finalBars.length,...joined);
+        finalBars.splice(0,finalBars.length,...joined);stash(true);
       }
       if(interval===chartFeed){rebuild=true;dirty=true;set('chart-status','');draw();}
     }catch(e){if(!closed&&requests.get(interval)===controller && interval===chartFeed)set('chart-status','โหลดประวัติไม่ได้ · รอแท่งสด');}
     finally{clearTimeout(timer);if(requests.get(interval)===controller)requests.delete(interval);}
   }
   function waitRecord(candidate,reason,waiting){
-    const v={...candidate.view,reason,waiting};show(v,'WAIT',reason,waiting);
+    const v={...candidate.view,reason,waiting};show(v,'WAIT',reason,v.regime==='unready'&&finalBars.length<BTC10.WINDOW?'สะสมแท่งปิด '+finalBars.length+' / '+BTC10.WINDOW+' แท่ง':waiting);
     if(journal&&!storageError)void changed(journal.record(candidate.boundary,{...v,action:'WAIT'},null));
   }
   function finalMinute(b){
@@ -155,11 +169,11 @@
     if(!BTC10.valid(b))return;
     if(!histories.has(interval))histories.set(interval,[]);
     insert(histories.get(interval),b);
-    if(interval===chartFeed)dirty=true;
+    if(interval===chartFeed){dirty=true;if($('chart-status').textContent.includes('โหลดประวัติไม่ได้'))set('chart-status','ใช้แท่ง Futures สดและประวัติที่มีในเครื่อง');}
     if(k.x&&interval==='1m'){
       const last=finalBars.at(-1);
       if(last&&b.t>last.t+60000&&!requests.has('1m'))void seed('1m');
-      insert(finalBars,b,BTC10.WINDOW+2);finalMinute(b);
+      insert(finalBars,b,BTC10.WINDOW+2);stash();finalMinute(b);
     }
   }
   function disconnect(){
@@ -175,7 +189,7 @@
     const channels=[stream+'@aggTrade',stream+'@kline_1m',stream+'@forceOrder'];
     if(chartFeed!=='1m')channels.push(stream+'@kline_'+chartFeed);
     ws=new WebSocket('wss://fstream.binance.com/market/stream?streams='+channels.join('/'));
-    ws.onopen=()=>{if(generation!==epoch)return;lastEvent=Date.now();feed('รอราคาสด');void seed('1m');if(chartFeed!=='1m')void seed(chartFeed);};
+    ws.onopen=()=>{if(generation!==epoch)return;lastEvent=Date.now();feed('รอราคาสด');if(!requests.has('1m')&&Date.now()-(attempts.get('1m')||0)>5000)void seed('1m');if(chartFeed!=='1m')void seed(chartFeed);};
     ws.onmessage=e=>{if(generation!==epoch)return;try{const msg=JSON.parse(e.data);if(msg.data){backoff=1000;onData(msg.data);}}catch(err){console.error('Market message',err);}};
     ws.onerror=()=>ws?.close();
     ws.onclose=()=>{if(generation!==epoch||closed)return;ws=null;lastTick=null;previous=null;
@@ -209,6 +223,6 @@
     }
   },250);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!closed){rebuild=true;dirty=true;void refresh();}});
-  window.addEventListener('pagehide',()=>{closed=true;disconnect();clearInterval(timer);for(const c of requests.values())c.abort();chart.destroy();channel?.close();journal?.close();},{once:true});
+  window.addEventListener('pagehide',()=>{closed=true;stash(true);disconnect();clearInterval(timer);for(const c of requests.values())c.abort();chart.destroy();channel?.close();journal?.close();},{once:true});
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 })().catch(error=>{document.getElementById('feed').textContent='เปิดหน้าตลาดไม่สำเร็จ';document.getElementById('reason').textContent=error.message;});
