@@ -17,7 +17,7 @@
   let ws=null,retry=null,backoff=1000,epoch=0,sequence=1,tf='1m',chartFeed='1m';
   let lastBoundary=0,lastDraw=0,dirty=false,rebuild=true,snapshotId=0;
   const histories=new Map(),requests=new Map(),finalBars=[],attempts=new Map();
-  const cacheKey='btc10:g33:closed:'+symbol;let savedMinute=0;
+  const cacheKey='btc10:g34:closed:'+symbol;let savedMinute=0;
   function stash(force=false){
     const latest=finalBars.at(-1)?.t;
     if(!latest||latest===savedMinute||(!force&&latest-savedMinute<300000))return;
@@ -43,6 +43,7 @@
     const state=b=>b?names[b.state]+(b.side>0?' (ฝั่งบน)':b.side<0?' (ฝั่งล่าง)':''):'ข้อมูลไม่ครบ';
     const timing=(label,r)=>label+' '+pct(r.within10/h.n)+' ภายใน 10 นาที'+(r.n?' · เวลากลาง '+r.median+' นาที':'');
     return [
+      'ปรับตามตลาด '+e.adaptive.regime+' · ตัวประเมินที่มีน้ำหนัก '+Object.values(e.adaptive.experts).filter(r=>r.weight>0).length+' · ผลสดกลุ่มเดียวกัน '+e.adaptive.actual+' รอบ',
       'โอกาสขึ้นจากโมเดลฐานเมื่อไม่เสมอ · '+e.forecasts.map(r=>r.h+' นาที '+pct(r.p)).join(' / '),
       'อดีตใกล้เคียง '+e.neighbors+' รอบที่ 10 นาที · ขึ้น '+ten.up+' ลง '+ten.down+' เสมอ '+(e.neighbors-ten.up-ten.down),
       'สมดุล · Futures '+state(f)+' / Spot '+state(pair?.spot),
@@ -98,7 +99,7 @@
     try{if(await op){channel?.postMessage(1);await refresh();}else if(refreshOnDuplicate)await refresh();}catch{if(!closed)failJournal();}
   }
   if(symbol==='BTCUSDT'){
-    try{journal=await openLiveJournal();if('BroadcastChannel' in window){channel=new BroadcastChannel('btc10:g33:journal');channel.onmessage=refresh;}await refresh();}
+    try{journal=await openLiveJournal();if('BroadcastChannel' in window){channel=new BroadcastChannel('btc10:g34:journal');channel.onmessage=refresh;}await refresh();}
     catch{failJournal();}
   }else{unavailable('เครื่องยนต์ 10 นาทีใช้กับ BTCUSDT เท่านั้น');set('stats','เลือก BTCUSDT เพื่อดูสถิติ');}
   function insert(arr,b,max=800){

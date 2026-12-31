@@ -8,7 +8,8 @@
   const D=node?require('./decision'):root.BehaviorDecision;
   if(node)require('./equilibrium-history');
   const Q=node?require('./equilibrium'):root.Equilibrium;
-  const VERSION='BTC10-3.3',MINUTE=60000,HORIZON=600000,WINDOW=F.window;
+  const A=node?require('./adaptive'):root.Adaptive;
+  const VERSION='BTC10-3.4',MINUTE=60000,HORIZON=600000,WINDOW=F.window;
   let predict;
   function valid(b){
     return b&&Number.isSafeInteger(b.t)&&b.t%MINUTE===0&&
@@ -137,7 +138,8 @@
     evidence.context=C.analyze(evidence);
     evidence.similar=C.compare(evidence.context,history,boundary);
     evidence.decision=D.decide(evidence);
-    const reason=gate(evidence),{d,source,cases}=evidence.decision;
+    evidence.adaptive=A.evaluate(evidence,structure(x),boundary,history);
+    const reason=gate(evidence)||evidence.adaptive.reason,{d,source,cases}=evidence.decision;
     const action=reason?'WAIT':d>0?'HIGH':'LOW';
     const aligned=evidence.patterns.find((p,i)=>cases[i].d===d&&p.d===d);
     const stop=aligned?close-d*Math.min(.25*scale,Math.abs(close-aligned.stop)):close-d*.25*scale;
@@ -159,7 +161,7 @@
     if(update.action!==view.action||update.evidence.decision.source!==view.evidence.decision.source)
       return decline('ทิศทางหรือหลักฐานเปลี่ยนระหว่างรอยืนยัน');
     const e=update.evidence;
-    const confirmation={equilibrium:e.equilibrium,time:tick.t,price:tick.p,decision:e.decision,live,context:e.context};
+    const confirmation={adaptive:e.adaptive,equilibrium:e.equilibrium,time:tick.t,price:tick.p,decision:e.decision,live,context:e.context};
     return {ok:true,view:{...view,evidence:{...view.evidence,confirmation}}};
   }
   function entryOK(view,close,price){

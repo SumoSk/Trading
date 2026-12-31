@@ -1,7 +1,7 @@
 'use strict';
 window.openLiveJournal = async function() {
   const db=await new Promise((resolve,reject)=>{
-    const open=indexedDB.open('btc10-prospective-g33',1);
+    const open=indexedDB.open('btc10-prospective-g34',1);
     open.onupgradeneeded=()=>{
       open.result.createObjectStore('observations',{keyPath:'slot'});
       open.result.createObjectStore('signals',{keyPath:'boundary'});
@@ -35,7 +35,10 @@ window.openLiveJournal = async function() {
     return {slot:Math.floor(boundary/60000)%1440,boundary,action,reason,direction:view.direction,regime:view.regime};
   }
   const memory=new Map(),spans=[1,3,5,10,15];
+  memory.training=new Map();
   function remember(row){
+    const sample=Adaptive.sample(row);
+    if(sample)memory.training.set(sample.t,sample);
     const v=row.evidence?.context?.vector;
     if(!v||!spans.every(h=>Number.isFinite(row.labels[h])))return;
     memory.set(row.boundary,{t:row.boundary,v,labels:spans.map(h=>row.labels[h])});
@@ -56,6 +59,7 @@ window.openLiveJournal = async function() {
         const tx=db.transaction('observations','readwrite'),store=tx.objectStore('observations');
         const slot=t=>t/60000%10080;
         const complete=[];
+        for(const t of memory.training.keys())if(t<boundary-7*86400000)memory.training.delete(t);
         for(const t of memory.keys())if(t<boundary-7*86400000)memory.delete(t);
         const get=store.get(slot(boundary));
         get.onsuccess=()=>{
@@ -67,7 +71,7 @@ window.openLiveJournal = async function() {
           const t=boundary-h*60000,q=store.get(slot(t));
           q.onsuccess=()=>{
             const row=q.result;
-            if(row?.boundary===t&&row.labels[h]===undefined){row.labels[h]=Math.sign(close-row.close);store.put(row);if(h===15)complete.push(row);}
+            if(row?.boundary===t&&row.labels[h]===undefined){row.labels[h]=Math.sign(close-row.close);store.put(row);if(h===10||h===15)complete.push(row);}
           };
         }
         tx.oncomplete=()=>{complete.forEach(remember);resolve(false);};tx.onabort=()=>reject(tx.error||Error('Cannot save observations'));
@@ -81,6 +85,7 @@ window.openLiveJournal = async function() {
         cursor.onsuccess=()=>{const c=cursor.result;if(c && rows.length<50){rows.push(c.value);c.continue();}else resolve(rows);};
       });
       const [state,signals,minutes]=await Promise.all([request(tx.objectStore('state').get('summary')),recent,request(tx.objectStore('minutes').getAll())]);
+      memory.feedback=state?.feedback||[];
       return {state:normalize(state),signals,minutes:minutes.sort((a,b)=>b.boundary-a.boundary).slice(0,40)};
     },
     record(boundary,view,tick){
@@ -110,6 +115,7 @@ window.openLiveJournal = async function() {
         if(state.last?.boundary===entry.boundary)state.last=entry;
         if(entry.group)state.groups[entry.group][result.result]++;
         state[result.result]++;
+        Adaptive.settlement(state,entry);
         if(result.result==='win'||result.result==='loss'){
           if(result.exit>row.price)state.alwaysHigh++;else state.alwaysLow++;
         }

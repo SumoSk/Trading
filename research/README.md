@@ -1,4 +1,4 @@
-# BTC10 Gen 3.3
+# BTC10 Gen 3.4
 
 This is an experimental BTCUSDT USD-M direction engine. Chart timeframe never changes the prediction clock. No orders are submitted. The ARIS markdown and accuracy-review notes describe retired versions. Git history retains their implementations.
 
@@ -9,7 +9,7 @@ This is an experimental BTCUSDT USD-M direction engine. Chart timeframe never ch
 3. The base path requires 56% at ten minutes. A separate behavior path requires a historical setup direction or confirmed auction plus similar outcomes, asymmetric room, live pressure and Spot agreement. Contradiction with a strong base returns WAIT. The directional test uses a Wilson lower bound over 54% for similar cases. This is an experimental heuristic, not a calibrated combined probability. For each pattern and initial side, eight profiles overall, measure non-overlapping outcomes at five horizons in 2023–25. Discard a directional edge if it fades by more than half before ten minutes or adjacent horizons disagree. These archives may support reversal even for an initially trending setup. The equilibrium layer below checks whether price is moving toward the pre-event range or forming a new base. The live auction separately tracks crossings of a frozen 30-minute level, absorption, acceptance, retest, rejection, expiry and invalidation on exchange ticks. Its timing thresholds are engineering hypotheses.
 4. Require continuous trade pressure and fresh top-20 snapshots. Measure disjoint flow segments, net changes at overlapping price levels, wall persistence, actual traded quantity at wall prices and pressure acceleration. Displayed reductions can include trades and cancellations. Replenishment is inferred. Liquidations are observed samples. OI and longer windows are optional. The volume nodes approximate volume at typical bar prices.
 5. Compare compact live vectors with local fully labelled rows from the preceding seven days. Choose up to 100 nearby examples at least 15 minutes apart. Strong opposite skew with at least 60 observations can veto a candidate. This heuristic does not recalibrate probability. Local history can differ across devices.
-6. On the next continuous aggregate trade within five seconds, recompute pressure including the entry tick, liquidity, history matches, auction and all live filters. Reject if direction or decision path changes. The g33 journal is separate from g31 and g32. Settle each accepted signal at the first contiguous aggregate trade crossing entry time plus 600 seconds. Missing data is never recorded as a loss. Entries can overlap. The observation ring stores proposed decisions, including WAIT, and future candle labels separately from actual trade outcomes. Closing the page stops sampling.
+6. On the next continuous aggregate trade within five seconds, recompute pressure including the entry tick, liquidity, history matches, auction and all live filters. Reject if direction or decision path changes. Each version keeps a separate journal. Settle each accepted signal at the first contiguous aggregate trade crossing entry time plus 600 seconds. Missing data is never recorded as a loss. Entries can overlap. The observation ring stores proposed decisions, including WAIT, and future candle labels separately from actual trade outcomes. Closing the page stops sampling.
 
 ## Dynamic equilibrium
 
@@ -41,3 +41,9 @@ node tests/behavior.cjs
 ```
 
 Training covers 2023–25. Calibration uses January–March 2026. A 15-minute purge separates partitions. The April–November evaluation informed removal of the mandatory candle-pattern gate. December is a separate historical check on the previous 3.1 candle candidates only. Entry and exit proxies are minute opens. Overlapping observations are dependent. The final live auction, pressure, book, OI, memory, slippage and tick gates cannot be reconstructed from these candles. No reported archive metric represents the complete live system.
+
+## Adaptive filter in 3.4
+
+Rebuild local expert weights from a rolling seven days of observations with a valid live vector. Each prediction uses only already completed ten-minute labels strictly before its boundary. Exclude ties and space samples ten minutes apart per regime, expert and direction. Apply two-day half-life decay, a neutral prior of 24 and a 40-sample minimum with effective mass at least 20. Keep the strongest contribution per correlated group. A net opposing weight of 0.20 pauses an entry.
+
+Independently track accepted trade outcomes by source, regime and direction. Below 45% over at least 20 non-overlapping settled outcomes require net support above 0.05. Missing and tie outcomes have no effect. These experimental thresholds can only turn an entry into WAIT. They never invert direction, override an existing gate or modify CatBoost. Each browser starts cold and must remain open to collect observations.

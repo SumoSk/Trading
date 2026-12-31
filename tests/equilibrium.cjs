@@ -51,5 +51,5 @@ for(const d of [-1,1]){
  const decision=D.decide(e);
  assert.equal(decision.d,0);assert.equal(decision.eq.veto,-d);
  assert.match(decision.reason,/ยืนฐานใหม่/);
- assert.equal(Qlive.VERSION,'BTC10-3.3');
+ assert.equal(Qlive.VERSION,'BTC10-3.4');
 }
