@@ -20,25 +20,33 @@
     const expired=!d||peaks[3]<peaks[peak]/2||curve[2].d===-d||curve[4].d===-d;
     return {key,curve,peakMinute:d?curve[peak].h:null,expired,d:expired?0:d};
   }
-  // Separate the older reference from the latest five minutes. This is an
-  // observable proxy for acceptance, not a claim of an equilibrium price.
-  function balance(bars,scale){
-    const old=bars.slice(-35,-5),recent=bars.slice(-5);
-    if(old.length!==30||!(scale>0)||[...old,...recent].some(b=>!(b.quote>0&&b.v>0)))return null;
-    const sum=(rows,key)=>rows.reduce((s,b)=>s+b[key],0);
-    const vwap=rows=>sum(rows,'quote')/sum(rows,'v');
-    const anchor=vwap(old),current=vwap(recent),shift=(current-anchor)/scale;
-    const close=recent.at(-1).c,offset=(close-anchor)/scale;
-    const band=Math.max(.5,Math.sqrt(old.reduce((n,b)=>n+b.v*((b.c-anchor)/scale)**2,0)/sum(old,'v')));
-    const side=Math.sign(shift);
-    const beyond=recent.filter(b=>side*(b.c-anchor)>band*scale);
-    const fraction=sum(beyond,'v')/sum(recent,'v');
-    const hi=Math.max(...recent.map(b=>b.h-anchor))/scale;
-    const lo=Math.max(...recent.map(b=>anchor-b.l))/scale;
-    const accepted=Math.abs(shift)>band&&beyond.length>=3&&fraction>=.6&&side*offset>band;
-    const returned=Math.abs(offset)<band*.6&&Math.max(hi,lo)>band*1.5;
-    const state=accepted?'shift':returned?'return':'unresolved';
-    return {anchor,current,shift,offset,band,fraction,state,d:accepted?side:returned?Math.sign(lo-hi):0};
+  // The level resolution time and the ten-minute direction are distinct labels.
+  // A market can stay on a higher plateau while falling relative to entry.
+  function equilibriumSignal(e,room){
+    const pair=e.equilibrium,none={d:0,veto:0};
+    if(!pair||pair.agreement==='conflict')return none;
+    const f=pair.futures,s=pair.spot,h=pair.history;
+    if(!h||h.n<200||!f.age||!f.side)return none;
+    const stats=estimate(h,200),side=f.side;
+    const pos=side*(e.close-f.anchor)/f.width;
+    const c=e.context,w=e.live?.windows,book=e.live?.book;
+    if(!book||!w?.[15]||!w[30]||!c.vector)return none;
+    const opposite=c.reversal===-side||c.persistent===-side;
+    const tired=f.state==='strain'||f.state==='reverting';
+    const failure=tired&&opposite&&side*w[15].move<0&&side*w[15].flow<-.08;
+    const migrating=f.state==='shift'&&s.state==='shift'&&s.side===side&&
+      c.persistent===side&&side*w[30].move>0&&pos>=1;
+    const veto=failure?side:migrating?-side:0;
+    const d=failure?-side:migrating?side:0;
+    const target=failure?h.back:h.hold;
+    const roomLeft=d>0?room.up:room.down;
+    const timing=target.within10/h.n;
+    // Gate on both historical outcomes and current location. No extrapolation
+    // after the price has reached its return zone or exceeded the event peak.
+    const ok=d&&stats.d===d&&pair.agreement==='aligned'&&pos>.55&&
+      (!failure||pos<f.peak)&&timing>=.4&&target.median<=10&&roomLeft>=.5&&
+      book.imbalance*d>-.1&&e.x.spot1*d>0&&e.x.spotFlow3*d>0;
+    return {d:ok?d:0,veto,stats,timing,position:pos,kind:failure?'return':migrating?'shift':'watch'};
   }
   function space(e){
     const l=e.liquidity,b=e.live?.book;
@@ -70,7 +78,8 @@
     const flow=c.reversal||c.persistent;
     const auction=e.live?.auction?.d||0;
     const live=consensus([flow,auction]);
-    const paths={cases,room,patterns,archive,local,memory,flow,auction,live,base};
+    const eq=equilibriumSignal(e,room);
+    const paths={eq,cases,room,patterns,archive,local,memory,flow,auction,live,base};
     const stop=reason=>({...paths,d:0,reason,source:'wait'});
     if(!patterns&&cases.some(r=>r.d))return stop('รูปแบบราคาให้ผลย้อนหลังขัดกัน');
     if(auction&&flow&&flow!==auction)return stop('แรงสะสมขัดกับการยืนกรอบ');
@@ -84,16 +93,20 @@
       (flow||c.reversal)&&support.lower>.54&&w?.[15]?.flow*setup>0&&
       e.x.spot1*setup>0&&e.x.spotFlow3*setup>0;
     if(strong&&behavior&&setup!==base)return stop('พฤติกรรมตลาดขัดกับโมเดลที่ผ่านเกณฑ์');
-    if(!strong&&!behavior)return stop('โมเดลไม่ถึง 56% และหลักฐานพฤติกรรมยังไม่ครบ');
-    const d=behavior?setup:base;
+    const dynamic=eq.d&&memory===eq.d&&support.lower>.54&&live===eq.d&&
+      (!patterns||patterns===eq.d)&&Math.sign(e.forecasts[2].p-.5)===eq.d;
+    if(dynamic&&strong&&base!==eq.d)return stop('สมดุลกับโมเดลหลักให้ทิศทางตรงข้าม');
+    if(!strong&&!behavior&&!dynamic)return stop('โมเดลไม่ถึง 56% และหลักฐานพฤติกรรมยังไม่ครบ');
+    const d=dynamic?eq.d:behavior?setup:base;
+    if(eq.veto===d)return stop(eq.kind==='return'?'แรงพยุงราคาเริ่มหมดและมีแรงสวนสด':'ทั้งสองตลาดยืนฐานใหม่พร้อมแรงต่อเนื่อง');
     if(patterns===-d&&memory===-d)return stop('รูปแบบและเหตุการณ์คล้ายกันสวนทาง');
     if(room.d===-d&&(d>0?room.up:room.down)<.35)return stop('พื้นที่ก่อนถึงแนวต้านทิศทางสั้นเกินไป');
     if(memory===-d&&live!==d)return stop('ตัวอย่างย้อนหลังสวนทางโดยไม่มีแรงสดยืนยัน');
-    const source=behavior?'behavior':'model';
-    const reason=behavior?'แรงสด พื้นที่ราคา และผลย้อนหลังยืนยันทิศทางเดียวกัน':
+    const source=dynamic?'equilibrium':behavior?'behavior':'model';
+    const reason=dynamic?(eq.kind==='return'?'แรงพยุงหมดและราคากำลังกลับเข้าฐาน':'ทั้งสองตลาดย้ายฐานพร้อมแรงต่อเนื่อง'):behavior?'แรงสด พื้นที่ราคา และผลย้อนหลังยืนยันทิศทางเดียวกัน':
       'โมเดล 10 นาทีผ่านเกณฑ์ · '+(100*Math.max(ten.p,1-ten.p)).toFixed(1)+'%';
     return {...paths,d,source,reason};
   }
-  const api={decide,profile,estimate,space,balance};
+  const api={decide,profile,estimate,space,equilibriumSignal};
   if(typeof module!=='undefined')module.exports=api;else root.BehaviorDecision=api;
 })(globalThis);

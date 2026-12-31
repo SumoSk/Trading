@@ -17,7 +17,7 @@
   let ws=null,retry=null,backoff=1000,epoch=0,sequence=1,tf='1m',chartFeed='1m';
   let lastBoundary=0,lastDraw=0,dirty=false,rebuild=true,snapshotId=0;
   const histories=new Map(),requests=new Map(),finalBars=[],attempts=new Map();
-  const cacheKey='btc10:g32:closed:'+symbol;let savedMinute=0;
+  const cacheKey='btc10:g33:closed:'+symbol;let savedMinute=0;
   function stash(force=false){
     const latest=finalBars.at(-1)?.t;
     if(!latest||latest===savedMinute||(!force&&latest-savedMinute<300000))return;
@@ -37,11 +37,18 @@
   const pct=v=>(100*v).toFixed(1)+'%';
   function describe(e){
     const ten=e.forecasts[3],m=e.live;
-    const state=b=>!b?'ข้อมูลไม่ครบ':b.state==='shift'?(b.d>0?'ย้ายขึ้น':'ย้ายลง'):b.state==='return'?'กลับเข้ากรอบ':'ยังไม่ชัด';
+    const pair=e.equilibrium,f=pair?.futures,h=pair?.history;
+    const names={balance:'อยู่ในกรอบ',extended:'ห่างฐาน ไม่ทราบเวลาเริ่ม',imbalance:'หลุดกรอบ',
+      strain:'ใช้แรงมากขึ้นแต่ขยับได้น้อย',reverting:'เริ่มอ่อนแรงและย้อนกลับ',returned:'กลับถึงกรอบ',shift:'ยืนระดับใหม่'};
+    const state=b=>b?names[b.state]+(b.side>0?' (ฝั่งบน)':b.side<0?' (ฝั่งล่าง)':''):'ข้อมูลไม่ครบ';
+    const timing=(label,r)=>label+' '+pct(r.within10/h.n)+' ภายใน 10 นาที'+(r.n?' · เวลากลาง '+r.median+' นาที':'');
     return [
       'โอกาสขึ้นจากโมเดลฐานเมื่อไม่เสมอ · '+e.forecasts.map(r=>r.h+' นาที '+pct(r.p)).join(' / '),
       'อดีตใกล้เคียง '+e.neighbors+' รอบที่ 10 นาที · ขึ้น '+ten.up+' ลง '+ten.down+' เสมอ '+(e.neighbors-ten.up-ten.down),
-      'สมดุลโดยประมาณ · Futures '+state(e.balance.futures)+' / Spot '+state(e.balance.spot),
+      'สมดุล · Futures '+state(f)+' / Spot '+state(pair?.spot),
+      ...(f?['ฐานอ้างอิง '+price(f.anchor)+' USDT · ระยะจากฐาน '+f.z.toFixed(2)+' เท่าของความกว้างกรอบด้านเดียว'+(f.age?' · เริ่มหลุดกรอบมา '+f.age+' นาที':'')]:[]),
+      ...(f?.now?['แรงสุทธิตามฝั่งที่หลุดกรอบ '+f.before.work.toFixed(2)+' → '+f.now.work.toFixed(2)+' เท่าของปริมาณเฉลี่ยต่อนาที']:[]),
+      ...(h&&h.n>=200?['เหตุการณ์เดิม '+h.n+' รอบ · '+timing('กลับถึงกรอบก่อน',h.back)+' / '+timing('ยืนพ้นกรอบก่อน',h.hold)]:[]),
       'พื้นที่ด้านบน '+e.decision.room.up.toFixed(2)+' / ด้านล่าง '+e.decision.room.down.toFixed(2)+' เท่าของช่วงปกติ (สูงสุด 3)',
       ...e.decision.cases.map(r=>r.key+' · โอกาสขึ้นย้อนหลัง '+r.curve.map(v=>v.h+' นาที '+pct(v.p)).join(' / ')+(r.expired?' · ไม่ใช้ระบุทิศทาง':'')),
       'รูปแบบ '+(e.patterns.map(p=>p.setup).join(', ')||'ยังไม่ยืนยัน')+' · แรงสุทธิ Futures '+pct(e.x.flow3)+' / Spot '+pct(e.x.spotFlow3)+' (3 นาที)',
@@ -91,7 +98,7 @@
     try{if(await op){channel?.postMessage(1);await refresh();}else if(refreshOnDuplicate)await refresh();}catch{if(!closed)failJournal();}
   }
   if(symbol==='BTCUSDT'){
-    try{journal=await openLiveJournal();if('BroadcastChannel' in window){channel=new BroadcastChannel('btc10:g32:journal');channel.onmessage=refresh;}await refresh();}
+    try{journal=await openLiveJournal();if('BroadcastChannel' in window){channel=new BroadcastChannel('btc10:g33:journal');channel.onmessage=refresh;}await refresh();}
     catch{failJournal();}
   }else{unavailable('เครื่องยนต์ 10 นาทีใช้กับ BTCUSDT เท่านั้น');set('stats','เลือก BTCUSDT เพื่อดูสถิติ');}
   function insert(arr,b,max=800){

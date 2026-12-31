@@ -6,7 +6,9 @@
   const C=node?require('./context'):root.BehaviorContext;
   const build=node?require('./inference'):root.buildForecast;
   const D=node?require('./decision'):root.BehaviorDecision;
-  const VERSION='BTC10-3.2',MINUTE=60000,HORIZON=600000,WINDOW=F.window;
+  if(node)require('./equilibrium-history');
+  const Q=node?require('./equilibrium'):root.Equilibrium;
+  const VERSION='BTC10-3.3',MINUTE=60000,HORIZON=600000,WINDOW=F.window;
   let predict;
   function valid(b){
     return b&&Number.isSafeInteger(b.t)&&b.t%MINUTE===0&&
@@ -127,7 +129,7 @@
     catch(err){return wait('โมเดลไม่พร้อม · '+err.message);}
     const x=Object.fromEntries(F.names.map((name,i)=>[name,a.x[i]]));
     const b=f.at(-1),list=patterns(x,b,a.scale,a.high,a.low);
-    const evidence={...inferred,x,live,liquidity:liquidity(f,a.scale),balance:{futures:D.balance(f,a.scale),spot:D.balance(s,a.scale)},high:a.high,low:a.low,scale:a.scale,close:b.c,patterns:list};
+    const evidence={...inferred,x,live,liquidity:liquidity(f,a.scale),equilibrium:Q.analyze(f,s),high:a.high,low:a.low,scale:a.scale,close:b.c,patterns:list};
     return evaluate(evidence,boundary,history);
   }
   function evaluate(evidence,boundary,history){
@@ -140,7 +142,7 @@
     const aligned=evidence.patterns.find((p,i)=>cases[i].d===d&&p.d===d);
     const stop=aligned?close-d*Math.min(.25*scale,Math.abs(close-aligned.stop)):close-d*.25*scale;
     return {action,direction:reason?null:action,regime:structure(x),
-      setup:source==='behavior'?(cases.find(p=>p.d===d)?.key||'auction'):'calibrated-10m',stop,
+      setup:source==='equilibrium'?'equilibrium-'+evidence.equilibrium.futures.state:source==='behavior'?(cases.find(p=>p.d===d)?.key||'auction'):'calibrated-10m',stop,
       evidence,reason:reason||evidence.decision.reason,waiting:reason?'ตรวจใหม่เมื่อแท่งถัดไปปิด':'ยืนยันราคาภายใน 5 วินาที'};
   }
   function recheck(candidate,tick,pressure,auction,history){
@@ -157,7 +159,7 @@
     if(update.action!==view.action||update.evidence.decision.source!==view.evidence.decision.source)
       return decline('ทิศทางหรือหลักฐานเปลี่ยนระหว่างรอยืนยัน');
     const e=update.evidence;
-    const confirmation={time:tick.t,price:tick.p,decision:e.decision,live,context:e.context};
+    const confirmation={equilibrium:e.equilibrium,time:tick.t,price:tick.p,decision:e.decision,live,context:e.context};
     return {ok:true,view:{...view,evidence:{...view.evidence,confirmation}}};
   }
   function entryOK(view,close,price){

@@ -47,14 +47,3 @@ for(const d of [1,-1]){
  }
 }
 console.log('Live recheck, cohort boundaries, both behavior directions and eight historical profiles passed');
-const {balance}=require('../engine/decision');
-const candle=c=>({c,h:c+.1,l:c-.1,v:2,quote:c*2});
-const old=Array.from({length:30},()=>candle(100));
-for(const d of [1,-1]){
- const recent=Array.from({length:5},()=>candle(100+d*2));
- const shift=balance([...old,...recent],1);
- assert.equal(shift.state,'shift');assert.equal(shift.d,d);
- recent[4]=candle(100);
- const back=balance([...old,...recent],1);
- assert.equal(back.state,'return');assert.equal(back.d,-d);
-}
