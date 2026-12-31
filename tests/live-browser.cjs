@@ -20,7 +20,7 @@ async function check(type,options,name){
       await page.routeWebSocket( /^wss:/,s=>{if(s.url().includes('/market/'))peer=s;else if(s.url().includes('data-stream'))spot=s;sockets.add(s);s.onClose(()=>sockets.delete(s));});
     }
     await page.goto(base,{waitUntil:'domcontentloaded'});
-    await page.waitForFunction(()=>window.BTC10?.VERSION==='BTC10-3.1' && document.querySelector('#chart canvas'),{},{timeout:25000});
+    await page.waitForFunction(()=>window.BTC10?.VERSION==='BTC10-3.2' && document.querySelector('#chart canvas'),{},{timeout:25000});
     const box=await page.evaluate(()=>{
       const toolbar=document.querySelector('.dock'),children=[...toolbar.children].map(e=>e.getBoundingClientRect());
       return {page:document.documentElement.scrollWidth,viewport:innerWidth,chart:document.querySelector('#chart').clientWidth,

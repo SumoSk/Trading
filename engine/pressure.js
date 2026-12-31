@@ -3,22 +3,22 @@
 (function(root){
 class Pressure {
   constructor(){this.reset();this.oi=[];}
-  reset(){this.trades=new Map();this.byPrice=new Map();this.depth=[];this.last=null;this.liq=[];this.lastTrade=null;}
+  reset(){this.trades=new Map();this.depth=[];this.last=null;this.liq=[];this.lastTrade=null;}
   trade(d){
     const t=+d.T, id=+d.a, q=+d.q, p=+d.p;
     if(!(q>0&&p>0&&Number.isSafeInteger(t)&&Number.isSafeInteger(id)&&typeof d.m==='boolean'))return;
     if(this.lastTrade){
       if(this.lastTrade.id>=id||this.lastTrade.t>t)return;
-      if(this.lastTrade.id+1!==id||t-this.lastTrade.t>5000){this.trades.clear();this.byPrice.clear();}
+      if(this.lastTrade.id+1!==id||t-this.lastTrade.t>5000){this.trades.clear();}
     }
     this.lastTrade={t,id};
     const sec=Math.floor(t/1000);
-    const levels=this.byPrice.get(sec)||new Map();
-    const key=(d.m?'bid':'ask')+p;
-    levels.set(key,(levels.get(key)||0)+q);
-    this.byPrice.set(sec,levels);
-    for(const k of this.byPrice.keys()){if(k>=sec-16)break;this.byPrice.delete(k);}
-    const r=this.trades.get(sec)||{first:t,last:t,o:p,c:p,count:0,net:0,total:0};
+    const r=this.trades.get(sec)||{first:t,last:t,o:p,c:p,count:0,net:0,total:0,ticks:[]};
+    // Keep individual executions only for exact clipping of short windows.
+    r.ticks.push(t,p,q,d.m?-1:1);
+    if(!this.trades.has(sec)){
+      for(let k=sec-66;k<=sec-61;k++){const past=this.trades.get(k);if(past&&k%60>5)past.ticks=null;}
+    }
     r.last=t;r.c=p;r.count++;r.total+=p*q;r.net+=(d.m?-1:1)*p*q;
     this.trades.set(sec,r);
     for(const key of this.trades.keys()){if(key>=sec-901)break;this.trades.delete(key);}
@@ -71,18 +71,44 @@ class Pressure {
     }
   }
   snapshot(t){
-    const windows={};
+    // [start,end) for each cohort. The return starts at the previous close,
+    // so a jump at the seam belongs entirely to the newer cohort.
+    const windows={},segments=[],levels=new Map();
+    let newer=0;
     for(const sec of [15,30,60,180,300,900]){
-      let total=0,net=0,count=0,first,last,gap=false;
-      for(const [key,r] of this.trades){
-        if(key*1000<t-sec*1000||key*1000>=t)continue;
-        if(last&&r.first-last.last>5000)gap=true;
-        first??=r;last=r;total+=r.total;net+=r.net;count+=r.count;
+      const start=t-sec*1000,end=t-newer*1000;
+      let total=0,net=0,count=0,first,last,prior=null,gap=false;
+      function include(time,price,qty,sign){
+        if(time<start){prior={time,price};return;}
+        if(time>=end)return;
+        if(last&&time-last.time>5000)gap=true;
+        first??={time,price};last={time,price};
+        total+=price*qty;net+=sign*price*qty;count++;
+        if(sec===15){
+          const key=(sign<0?'bid':'ask')+price;
+          levels.set(key,(levels.get(key)||0)+qty);
+        }
       }
-      if(total&&!gap&&first.first<=t-sec*1000+2000&&last.last>=t-2000){
-        const move=10000*(last.c/first.o-1);
-        windows[sec]={total,net,count,flow:net/total,move,impact:move/(total/1e6)};
+      for(const r of this.trades.values()){
+        if(r.last<start){prior={time:r.last,price:r.c};continue;}
+        if(r.first>=end)break;
+        if(r.ticks&&(sec===15||r.first<start||r.last>=end)){
+          for(let i=0;i<r.ticks.length;i+=4)include(r.ticks[i],r.ticks[i+1],r.ticks[i+2],r.ticks[i+3]);
+        }else if(r.first>=start&&r.last<end){
+          if(last&&r.first-last.time>5000)gap=true;
+          first??={time:r.first,price:r.o};last={time:r.last,price:r.c};
+          total+=r.total;net+=r.net;count+=r.count;
+        }
       }
+      if(!total||gap||first.time>start+2000||last.time<end-2000)break;
+      const open=prior&&first.time-prior.time<=5000?prior.price:first.price;
+      const move=10000*(last.price/open-1);
+      segments.push({sec,total,net,flow:net/total,move,rate:net/(sec-newer),impact:move/(total/1e6)});
+      const prev=windows[newer];
+      total+=prev?.total||0;net+=prev?.net||0;count+=prev?.count||0;
+      const close=prev?.close??last.price,change=10000*(close/open-1);
+      windows[sec]={total,net,count,open,close,flow:net/total,move:change,impact:change/(total/1e6)};
+      newer=sec;
     }
     const history=this.depth.filter(v=>v.t<t&&v.t>=t-15000);
     let book=null;
@@ -93,10 +119,7 @@ class Pressure {
       const wall=k=>{
         const [price,size]=history.at(-1)[k];
         const same=history.filter(r=>r[k][0]===price),side=k.slice(0,3);
-        let executed=0;
-        for(const [sec,levels] of this.byPrice){
-          if(sec*1000>=t-15000&&sec*1000<t)executed+=levels.get(side+price)||0;
-        }
+        const executed=levels.get(side+price)||0;
         return {price,size,persistence:same.length/history.length,executed,
           netAdded:same.reduce((n,r)=>n+r[side+'Fill'],0),
           netRemoved:same.reduce((n,r)=>n+r[side+'Drop'],0),
@@ -108,7 +131,7 @@ class Pressure {
     const now=this.oi.filter(r=>r.t<t).at(-1),before=this.oi.filter(r=>r.t<=t-300000).at(-1);
     const oi=now&&before&&t-now.t<90000&&t-before.t<390000?100*(now.v/before.v-1):null;
     const liquidations=this.liq.filter(r=>r.t<t&&r.t>=t-300000);
-    return {windows,book,oi,liqNet:liquidations.reduce((a,r)=>a+r.value,0),liqCount:liquidations.length};
+    return {windows,segments,book,oi,liqNet:liquidations.reduce((a,r)=>a+r.value,0),liqCount:liquidations.length};
   }
 }
 if(typeof module!=='undefined')module.exports=Pressure;else root.Pressure=Pressure;

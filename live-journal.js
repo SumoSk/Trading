@@ -1,7 +1,7 @@
 'use strict';
 window.openLiveJournal = async function() {
   const db=await new Promise((resolve,reject)=>{
-    const open=indexedDB.open('btc10-prospective-g31',1);
+    const open=indexedDB.open('btc10-prospective-g32',1);
     open.onupgradeneeded=()=>{
       open.result.createObjectStore('observations',{keyPath:'slot'});
       open.result.createObjectStore('signals',{keyPath:'boundary'});

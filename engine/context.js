@@ -15,19 +15,8 @@ function analyze(e){
   const w=e.live?.windows,b=e.live?.book;
   const result={curve:decay(e.forecasts),segments:[],vector:null};
   if(!w?.[60]||!w[30]||!w[15]||!b)return result;
-  // Compare non-overlapping cohorts. Nested 15/30/60s flow would count
-  // the same last trade three times. The longest horizon is optional.
-  let prev;
-  for(const sec of [15,30,60,180,300,900]){
-    const row=w[sec];
-    if(!row)break;
-    const total=row.total-(prev?.total||0),net=row.net-(prev?.net||0);
-    const duration=sec-(prev?.sec||0);
-    const move=10000*((1+row.move/10000)/(1+(prev?.move||0)/10000)-1);
-    result.segments.push({sec,total,net,flow:total>0?net/total:0,move,rate:net/duration,
-      impact:total>0?move/(total/1e6):null});
-    prev={...row,sec};
-  }
+  if(!e.live.segments||e.live.segments.length<3)return result;
+  result.segments=e.live.segments;
   const [last,prior,older]=result.segments;
   const scaleBP=10000*e.scale/e.close;
   result.acceleration=(last.rate-prior.rate)/(w[60].total/60);
@@ -35,7 +24,7 @@ function analyze(e){
   const push=Math.sign(older.flow);
   result.persistent=push!==0&&[last,prior,older].every(r=>push*r.flow>.08)?push:0;
   const wall=push>0?b.askWall:b.bidWall;
-  const absorbed=Math.abs(older.flow)>.18&&push*older.move<.12*scaleBP&&
+  const absorbed=Math.abs(older.flow)>.18&&Math.abs(older.move)<.12*scaleBP&&
     wall.executed>0&&wall.refills>=2&&wall.persistence>.4;
   result.absorbed=absorbed?push:0;
   result.reversal=absorbed&&push*last.flow<-.08&&push*last.move<0?-push:0;

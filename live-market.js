@@ -17,7 +17,7 @@
   let ws=null,retry=null,backoff=1000,epoch=0,sequence=1,tf='1m',chartFeed='1m';
   let lastBoundary=0,lastDraw=0,dirty=false,rebuild=true,snapshotId=0;
   const histories=new Map(),requests=new Map(),finalBars=[],attempts=new Map();
-  const cacheKey='btc10:g31:closed:'+symbol;let savedMinute=0;
+  const cacheKey='btc10:g32:closed:'+symbol;let savedMinute=0;
   function stash(force=false){
     const latest=finalBars.at(-1)?.t;
     if(!latest||latest===savedMinute||(!force&&latest-savedMinute<300000))return;
@@ -37,9 +37,13 @@
   const pct=v=>(100*v).toFixed(1)+'%';
   function describe(e){
     const ten=e.forecasts[3],m=e.live;
+    const state=b=>!b?'ข้อมูลไม่ครบ':b.state==='shift'?(b.d>0?'ย้ายขึ้น':'ย้ายลง'):b.state==='return'?'กลับเข้ากรอบ':'ยังไม่ชัด';
     return [
-      'โอกาสขึ้นเมื่อไม่เสมอ · '+e.forecasts.map(r=>r.h+' นาที '+pct(r.p)).join(' / '),
+      'โอกาสขึ้นจากโมเดลฐานเมื่อไม่เสมอ · '+e.forecasts.map(r=>r.h+' นาที '+pct(r.p)).join(' / '),
       'อดีตใกล้เคียง '+e.neighbors+' รอบที่ 10 นาที · ขึ้น '+ten.up+' ลง '+ten.down+' เสมอ '+(e.neighbors-ten.up-ten.down),
+      'สมดุลโดยประมาณ · Futures '+state(e.balance.futures)+' / Spot '+state(e.balance.spot),
+      'พื้นที่ด้านบน '+e.decision.room.up.toFixed(2)+' / ด้านล่าง '+e.decision.room.down.toFixed(2)+' เท่าของช่วงปกติ (สูงสุด 3)',
+      ...e.decision.cases.map(r=>r.key+' · โอกาสขึ้นย้อนหลัง '+r.curve.map(v=>v.h+' นาที '+pct(v.p)).join(' / ')+(r.expired?' · ไม่ใช้ระบุทิศทาง':'')),
       'รูปแบบ '+(e.patterns.map(p=>p.setup).join(', ')||'ยังไม่ยืนยัน')+' · แรงสุทธิ Futures '+pct(e.x.flow3)+' / Spot '+pct(e.x.spotFlow3)+' (3 นาที)',
       'แรงสุทธิสด '+[15,30,60,180,300,900].map(k=>k+'s '+(m.windows[k]?pct(m.windows[k].flow):'—')).join(' / '),
       'เหตุการณ์สด · '+(m.auction?.reason||'ไม่มีการทะลุกรอบที่ยังมีผล'),
@@ -87,7 +91,7 @@
     try{if(await op){channel?.postMessage(1);await refresh();}else if(refreshOnDuplicate)await refresh();}catch{if(!closed)failJournal();}
   }
   if(symbol==='BTCUSDT'){
-    try{journal=await openLiveJournal();if('BroadcastChannel' in window){channel=new BroadcastChannel('btc10:g31:journal');channel.onmessage=refresh;}await refresh();}
+    try{journal=await openLiveJournal();if('BroadcastChannel' in window){channel=new BroadcastChannel('btc10:g32:journal');channel.onmessage=refresh;}await refresh();}
     catch{failJournal();}
   }else{unavailable('เครื่องยนต์ 10 นาทีใช้กับ BTCUSDT เท่านั้น');set('stats','เลือก BTCUSDT เพื่อดูสถิติ');}
   function insert(arr,b,max=800){
@@ -196,9 +200,9 @@
     if(tick.t>c.boundary+5000||Math.abs(Date.now()-tick.t)>5000||!previous||previous.id+1!==tick.id||tick.t-previous.t>5000){
       waitRecord(c,'ราคาเข้าไม่สดหรือข้อมูลซื้อขายขาดช่วง','รอจุดเข้าใหม่');return;
     }
-    if(!BTC10.entryOK(c.view,c.close,tick.p)){waitRecord(c,'ราคาขยับพ้นจุดเข้าหลังแท่งปิด','รอจุดเข้าใหม่');return;}
-    const cancelled=auction.confirm(c.view,tick,sources.pressure);
-    if(cancelled){waitRecord(c,cancelled,'รอเหตุการณ์ใหม่');return;}
+    const checked=BTC10.recheck(c,tick,sources.pressure,auction,journal.memory);
+    if(!checked.ok){waitRecord(c,checked.reason,'รอจุดเข้าใหม่');return;}
+    c.view=checked.view;
     const entryEpoch=epoch;
     void (async()=>{
       await changed(journal.record(c.boundary,c.view,tick));

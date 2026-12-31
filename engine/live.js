@@ -5,7 +5,8 @@
   if(node)require('./model');
   const C=node?require('./context'):root.BehaviorContext;
   const build=node?require('./inference'):root.buildForecast;
-  const VERSION='BTC10-3.1',MINUTE=60000,HORIZON=600000,WINDOW=F.window;
+  const D=node?require('./decision'):root.BehaviorDecision;
+  const VERSION='BTC10-3.2',MINUTE=60000,HORIZON=600000,WINDOW=F.window;
   let predict;
   function valid(b){
     return b&&Number.isSafeInteger(b.t)&&b.t%MINUTE===0&&
@@ -63,11 +64,11 @@
     if(x.volRatio>3||Math.abs(x.r1)>4)return 'ราคาเปลี่ยนฉับพลัน';
     return NEED_LIVE;
   }
-  // Production candidate policy fixed before December replay. Pattern labels
-  // are measured independently and cannot force, flip or veto a direction.
+  // Archive replay can evaluate candle-only gates without a live decision.
   function gate(e){
-    const {forecasts,live,x}=e,ten=forecasts[3],d=ten.p>.5?1:-1;
-    if(Math.abs(ten.p-.5)<.06)return 'โมเดล 10 นาทียังไม่ถึงเกณฑ์ 56%';
+    const {forecasts,live,x}=e,ten=forecasts[3],d=e.decision?.d??(ten.p>.5?1:-1);
+    if(!d)return e.decision.reason;
+    if(!e.decision&&Math.abs(ten.p-.5)<.06)return 'โมเดล 10 นาทียังไม่ถึงเกณฑ์ 56%';
     if(d*(forecasts[2].p-.5)<-.03||d*(forecasts[4].p-.5)<-.03)
       return 'สัญญาณ 5 หรือ 15 นาทีสวนทางชัดเจน';
     if(x.volRatio>3||Math.abs(x.r1)>4)return 'ราคาเปลี่ยนฉับพลัน';
@@ -126,14 +127,38 @@
     catch(err){return wait('โมเดลไม่พร้อม · '+err.message);}
     const x=Object.fromEntries(F.names.map((name,i)=>[name,a.x[i]]));
     const b=f.at(-1),list=patterns(x,b,a.scale,a.high,a.low);
-    const evidence={...inferred,x,live,liquidity:liquidity(f,a.scale),high:a.high,low:a.low,scale:a.scale,close:b.c,patterns:list};
+    const evidence={...inferred,x,live,liquidity:liquidity(f,a.scale),balance:{futures:D.balance(f,a.scale),spot:D.balance(s,a.scale)},high:a.high,low:a.low,scale:a.scale,close:b.c,patterns:list};
+    return evaluate(evidence,boundary,history);
+  }
+  function evaluate(evidence,boundary,history){
+    const {x,close,scale}=evidence;
     evidence.context=C.analyze(evidence);
     evidence.similar=C.compare(evidence.context,history,boundary);
-    evidence.shadowReason=shadowGate(evidence);
-    const reason=gate(evidence),p=evidence.forecasts[3].p,d=p>.5?1:-1;
+    evidence.decision=D.decide(evidence);
+    const reason=gate(evidence),{d,source,cases}=evidence.decision;
     const action=reason?'WAIT':d>0?'HIGH':'LOW';
-    return {action,direction:reason?null:action,regime:structure(x),setup:'calibrated-10m',stop:b.c-d*.25*a.scale,
-      evidence,reason:reason||'โมเดล 10 นาทีผ่านเกณฑ์และฟีดสดยืนยัน · '+(100*Math.max(p,1-p)).toFixed(1)+'%',waiting:reason?'ตรวจใหม่เมื่อแท่งถัดไปปิด':'ยืนยันราคาภายใน 5 วินาที'};
+    const aligned=evidence.patterns.find((p,i)=>cases[i].d===d&&p.d===d);
+    const stop=aligned?close-d*Math.min(.25*scale,Math.abs(close-aligned.stop)):close-d*.25*scale;
+    return {action,direction:reason?null:action,regime:structure(x),
+      setup:source==='behavior'?(cases.find(p=>p.d===d)?.key||'auction'):'calibrated-10m',stop,
+      evidence,reason:reason||evidence.decision.reason,waiting:reason?'ตรวจใหม่เมื่อแท่งถัดไปปิด':'ยืนยันราคาภายใน 5 วินาที'};
+  }
+  function recheck(candidate,tick,pressure,auction,history){
+    const {view,boundary,close}=candidate;
+    const decline=reason=>({ok:false,reason});
+    if(tick.t<boundary||tick.t>boundary+5000||pressure.lastTrade?.id!==tick.id||
+       pressure.lastTrade.t!==tick.t)return decline('รายการซื้อขายล่าสุดไม่ตรงกับราคาเข้า');
+    if(!entryOK(view,close,tick.p))return decline('ราคาขยับพ้นจุดเข้าหรือหลุดระดับยกเลิก');
+    const invalid=auction.confirm(view,tick,pressure);
+    if(invalid)return decline(invalid);
+    const live={...pressure.snapshot(tick.t+1),auction:auction.at(tick.t+1)};
+    const update=evaluate({...view.evidence,close:tick.p,live},boundary,history);
+    if(update.action==='WAIT')return decline(update.reason);
+    if(update.action!==view.action||update.evidence.decision.source!==view.evidence.decision.source)
+      return decline('ทิศทางหรือหลักฐานเปลี่ยนระหว่างรอยืนยัน');
+    const e=update.evidence;
+    const confirmation={time:tick.t,price:tick.p,decision:e.decision,live,context:e.context};
+    return {ok:true,view:{...view,evidence:{...view.evidence,confirmation}}};
   }
   function entryOK(view,close,price){
     const d=view.action==='HIGH'?1:view.action==='LOW'?-1:0;
@@ -149,6 +174,6 @@
         previous.id+1 !== tick.id || previous.t >= row.expires) return {result:'missing'};
     return {result:outcome(row.direction,row.price,tick.p),exit:tick.p,exitTime:tick.t};
   }
-  const api={VERSION,MINUTE,HORIZON,WINDOW,valid,fromRest,assess,entryOK,outcome,settle,patterns,gate,shadowGate,NEED_LIVE};
+  const api={VERSION,MINUTE,HORIZON,WINDOW,valid,fromRest,assess,entryOK,outcome,settle,patterns,gate,evaluate,recheck,shadowGate,NEED_LIVE};
   if(node)module.exports=api;else root.BTC10=Object.freeze(api);
 })(globalThis);
