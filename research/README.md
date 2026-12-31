@@ -1,26 +1,28 @@
-# BTC10 live experiment
+# BTC10 Gen 3.1
 
-The live entry point runs BTC10-2.0, the fixed 30-minute VWAP reversion rule. The new prospective journal is `btc10-prospective-v2`. The Research page can export the separate BTC10-1.0 history from the same device. For a full pre-change checkout use `archive/btc10-v1-aa040c9`. The archived BTC10-1.0 implementation is `engine/btc10-v1.cjs`. The older ARIS workspace is available via `legacy.html`.
+This is an experimental BTCUSDT USD-M direction engine. Chart timeframe never changes the prediction clock. No orders are submitted. The ARIS markdown and accuracy-review notes describe retired versions. Git history retains their implementations.
+
+## Decision path
+
+1. Pair 241 uninterrupted closed one-minute bars across Binance Futures and Spot. Capture live context at the Futures boundary. Wait up to four seconds for Spot. Never include an in-progress bar.
+2. Derive 33 causal features covering returns through four hours, normalized impact, volume, signed taker flow, basis, activity, extremes and time. Five frozen CatBoost ensembles estimate direction at 1, 3, 5, 10 and 15 minutes. The calibrator combines raw tree margin with the distance-weighted signed outcome among 64 neighbours in a fixed 4,096-example archive. The ten-minute neighbour coefficient fitted to zero. Neighbour counts are diagnostic at that horizon. Scores condition on non-ties.
+3. Require 56% at ten minutes. Reject inconsistent adjacent horizons and abrupt volatility. Four candle classifications run in shadow after an adverse historical comparison. The live auction separately tracks crossings of a frozen 30-minute level, absorption, acceptance, retest, rejection, expiry and invalidation on exchange ticks. Its timing thresholds are engineering hypotheses.
+4. Require continuous trade pressure and fresh top-20 snapshots. Measure disjoint flow segments, net changes at overlapping price levels, wall persistence, actual traded quantity at wall prices and pressure acceleration. Displayed reductions can include trades and cancellations. Replenishment is inferred. Liquidations are observed samples. OI and longer windows are optional. The volume nodes approximate volume at typical bar prices.
+5. Compare compact live vectors with local fully labelled rows from the preceding seven days. Choose up to 100 nearby examples at least 15 minutes apart. Strong opposite skew with at least 60 observations can veto a candidate. This heuristic does not recalibrate probability. Local history can differ across devices.
+6. The next continuous aggregate trade within five seconds must still satisfy the entry bound, book and auction checks. Settle each accepted signal at the first contiguous aggregate trade crossing entry time plus 600 seconds. Missing data is never recorded as a loss. Entries can overlap. The observation ring stores proposed decisions, including WAIT, and future candle labels separately from actual trade outcomes. Closing the page stops sampling.
 
 ## Reproduction
 
-`node research/verify-vwap.cjs` replays the deployed and archived engines on identical BTCUSDT Futures minutes from April and May 2026. It checks every evaluated action against the audited VWAP rule before comparing non-overlapping signals. See `vwap-verification.json`. Live trade prices and candle-open proxies are recorded separately. The live result counters also score constant HIGH and LOW at the exact same entry and expiry.
+Use Node 22+, Python with catboost 1.2.10, pandas 2.2.3, numpy and scipy. From the repository root, obtain BTCUSDT 1m archives from https://data.binance.vision/data/ under spot or futures/um followed by monthly or daily and klines/BTCUSDT/1m/. Download BTCUSDT-1m-DATE.zip and its .CHECKSUM. Rename with prefix s or f followed by DATE.zip and DATE.zip.CHECKSUM respectively. SHA256SUMS pins all 154 archives. Use monthly dates January 2023 through November 2026 and daily dates December 1–30, 2026. Rebuilding overwrites the generated model and parity fixture, so use a separate checkout when comparing versions.
 
-### Earlier BTC10-1.0 studies
+```sh
+python research/prepare.py /tmp/btc /tmp/rows.bin
+OPENBLAS_NUM_THREADS=1 python research/train.py /tmp/rows.bin
+python research/bodies.py /tmp/btc /tmp/body
+node research/replay.cjs /tmp/rows.bin /tmp/body > research/replay.json
+python research/december.py /tmp/dec /tmp/dec.bin
+node research/forward.cjs /tmp/dec.bin > research/forward.json
+node tests/behavior.cjs
+```
 
-`node research/walk-forward.cjs` downloads Binance USD-M BTCUSDT minute klines for the eight prespecified four-day blocks and prints the report. Compare with `results.json`. No parameter selection is performed per fold. All candidate features precede entry. Each first-day majority label matures before testing. Each candidate trades at most once per 11 minutes. Equal exits are refunded for payout calculations. Gaps between folds do not contribute to consecutive losses.
-
-The separate paired aggregate-trade case used 2026-12-09 23:00 to 2026-12-10 00:00 UTC. Use Binance public USD-M daily BTCUSDT aggTrades for 2026-12-09 and the corresponding 1m kline archive. Pass `node research/tick-replay.cjs input.json` an object with `start` and `end` in milliseconds, 120 Binance-format `bars` starting 60 minutes before `start`, and `ticks` sorted by aggregate ID 3616368451 through 3616456918 inclusive. A tick is [aggregate ID, price, quantity, exchange milliseconds, buyer-is-maker as 0 or 1]. Results are in `tick-results.json`. The archived ARIS 5 Observer is invoked directly with signed traded notional. This one-hour comparison cannot establish relative accuracy.
-
-## Live observations
-
-The page records each closed-minute decision and each accepted prospective signal. It uses the first eligible fresh futures trade after receiving a final kline and checks an actual trade on either side of expiry. Only maintained feed coverage near expiry is scored. Opening the site in two tabs cannot allocate two signals to the same minute. Waiting decisions keep a rolling 24-hour local log; signal outcomes and cumulative counts are retained independently. Closing the page suspends observation. Changing chart timeframe does not change the prediction horizon.
-
-The tested rule did not outperform the matched prior-day majority baseline or reach break-even at the illustrated payouts. Experimental live results are measured separately. No broker order API is connected.
-
-## Source audit
-
-* The initial standalone app and early V5 event engine evolved into regime scoring. V6.2/V6.3 inverted final directions, V6.4 restored them, V6.5 inverted again. A historical hit rate pooling those policies measures different strategies. Reference snapshots include fd00d78, 2179839, 8483ab6 and dc98b61.
-* V6.6 and V7.x added type-specific direction and phase routing; ARIS 1.x used directional bias, setup and timing gates. Some legacy HIGH/LOW percentages were transformed scores. They are not carried into this page as empirical probabilities.
-* ARIS 2 used observation and confirmation, ARIS 3.x used structure, episodes, an optional Elliott policy and the stage-specific 3.2 modules, and ARIS 4 was range-specific. Regression coverage is retained against the archived entry point. A faithful historical comparison for every older model would require the feeds available to each strategy, including historical book data where used.
-* ARIS 5 was an additional observer mounted beneath the old journal. Its hook ran inside the previous analysis path. The new root no longer loads that chart/analysis bootstrap or any training, current-analysis or legacy strategy scripts. The paired replay loads the actual V5 research module offline.
+Training covers 2023–25. Calibration uses January–March 2026. A 15-minute purge separates partitions. The April–November evaluation informed removal of the mandatory candle-pattern gate. December is a separate historical check on candle candidates. Entry and exit proxies are minute opens. Overlapping observations are dependent. The final live auction, pressure, book, OI, memory, slippage and tick gates cannot be reconstructed from these candles. No reported archive metric represents the complete live system.

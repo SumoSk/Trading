@@ -1,0 +1,42 @@
+{
+  "patterns": {
+    "win": 14557,
+    "loss": 17357,
+    "tie": 25,
+    "tradingDays": 244,
+    "accuracy": 0.45613210503227425,
+    "dayClusterSE": 0.003402246310175462
+  },
+  "candleFilters": {
+    "win": 93,
+    "loss": 97,
+    "tie": 1,
+    "tradingDays": 128,
+    "accuracy": 0.48947368421052634,
+    "dayClusterSE": 0.03945697269812403
+  },
+  "absorption": {
+    "win": 49,
+    "loss": 44,
+    "tie": 1,
+    "tradingDays": 75,
+    "accuracy": 0.5268817204301075,
+    "dayClusterSE": 0.05303582819774413
+  },
+  "nonOverlapping": {
+    "win": 92,
+    "loss": 95,
+    "tie": 1,
+    "tradingDays": 128,
+    "accuracy": 0.4919786096256685,
+    "dayClusterSE": 0.03915204148355869
+  },
+  "failed-breakout": {
+    "win": 44,
+    "loss": 53,
+    "tie": 0,
+    "tradingDays": 81,
+    "accuracy": 0.4536082474226804,
+    "dayClusterSE": 0.05109286576706937
+  }
+}

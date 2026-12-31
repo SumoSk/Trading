@@ -1,8 +1,9 @@
 'use strict';
 window.openLiveJournal = async function() {
   const db=await new Promise((resolve,reject)=>{
-    const open=indexedDB.open('btc10-prospective-v2',1);
+    const open=indexedDB.open('btc10-prospective-g31',1);
     open.onupgradeneeded=()=>{
+      open.result.createObjectStore('observations',{keyPath:'slot'});
       open.result.createObjectStore('signals',{keyPath:'boundary'});
       open.result.createObjectStore('minutes',{keyPath:'slot'});
       open.result.createObjectStore('state');
@@ -33,7 +34,45 @@ window.openLiveJournal = async function() {
   function minuteRow(boundary,view,action,reason){
     return {slot:Math.floor(boundary/60000)%1440,boundary,action,reason,direction:view.direction,regime:view.regime};
   }
+  const memory=new Map(),spans=[1,3,5,10,15];
+  function remember(row){
+    const v=row.evidence?.context?.vector;
+    if(!v||!spans.every(h=>Number.isFinite(row.labels[h])))return;
+    memory.set(row.boundary,{t:row.boundary,v,labels:spans.map(h=>row.labels[h])});
+  }
+  // Read compact vectors only into memory. Cursor bounds peak memory on iOS.
+  const ready=new Promise((resolve,reject)=>{
+    const tx=db.transaction('observations'),cursor=tx.objectStore('observations').openCursor();
+    cursor.onsuccess=()=>{const c=cursor.result;if(c){remember(c.value);c.continue();}};
+    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+  });
+  await ready;
   return {
+    memory,
+    // Rolling seven-day diagnostic sample. Labels use closed candles, separate
+    // from executable signal results, which are always settled using trades.
+    observe(boundary,view,close){
+      return new Promise((resolve,reject)=>{
+        const tx=db.transaction('observations','readwrite'),store=tx.objectStore('observations');
+        const slot=t=>t/60000%10080;
+        const complete=[];
+        for(const t of memory.keys())if(t<boundary-7*86400000)memory.delete(t);
+        const get=store.get(slot(boundary));
+        get.onsuccess=()=>{
+          if(!get.result||get.result.boundary<boundary)
+            store.put({slot:slot(boundary),boundary,close,proposed:view.action,
+              reason:view.reason,evidence:view.evidence,labels:{}});
+        };
+        for(const h of spans){
+          const t=boundary-h*60000,q=store.get(slot(t));
+          q.onsuccess=()=>{
+            const row=q.result;
+            if(row?.boundary===t&&row.labels[h]===undefined){row.labels[h]=Math.sign(close-row.close);store.put(row);if(h===15)complete.push(row);}
+          };
+        }
+        tx.oncomplete=()=>{complete.forEach(remember);resolve(false);};tx.onabort=()=>reject(tx.error||Error('Cannot save observations'));
+      });
+    },
     async snapshot(){
       const tx=db.transaction(['signals','state','minutes']);
       const recent=new Promise((resolve,reject)=>{

@@ -9,7 +9,6 @@
   const symbol=symbolSelect.value,stream=symbol.toLowerCase();
   symbolSelect.onchange=()=>{const url=new URL(location.href);url.searchParams.set('symbol',symbolSelect.value);location.assign(url);};
   const chart=createMarketChart(symbol);
-  const regimeText={unready:'รอข้อมูล',above:'ห่างเหนือ VWAP',below:'ห่างใต้ VWAP',near:'ใกล้ VWAP'};
   const resultText={pending:'รอผล',win:'ชนะ',loss:'แพ้',tie:'เสมอ',missing:'ข้อมูลขาด'};
   let journal,latest=null,channel=null,closed=false,storageError=false;
   let view=null,pendingEntry=null,previous=null,lastTick=null,lastEvent=0;
@@ -18,7 +17,7 @@
   let ws=null,retry=null,backoff=1000,epoch=0,sequence=1,tf='1m',chartFeed='1m';
   let lastBoundary=0,lastDraw=0,dirty=false,rebuild=true,snapshotId=0;
   const histories=new Map(),requests=new Map(),finalBars=[],attempts=new Map();
-  const cacheKey='btc10:v2:closed:'+symbol;let savedMinute=0;
+  const cacheKey='btc10:g31:closed:'+symbol;let savedMinute=0;
   function stash(force=false){
     const latest=finalBars.at(-1)?.t;
     if(!latest||latest===savedMinute||(!force&&latest-savedMinute<300000))return;
@@ -32,76 +31,32 @@
     if(cached.length){histories.set('1m',cached);finalBars.push(...cached.slice(-BTC10.WINDOW-2));savedMinute=cached.at(-1).t;dirty=true;}
   }catch{}
 
-  // Read-only market commentary. Never writes the decision, journal or order-entry state.
-  const intelligence=document.createElement('section');
-  intelligence.className='btc-insight wide';
-  intelligence.setAttribute('aria-label','วิเคราะห์ตลาดต่อเนื่อง');
-  intelligence.innerHTML='<div class="btc-insight-head"><b>BTC10 2.0 · กราฟตอนนี้</b><small id="insight-clock"></small></div><strong id="insight-title">กำลังอ่านตลาด</strong><p id="insight-story"></p><div class="btc-insight-grid"><div><small>VWAP 30 นาที</small><b id="insight-vwap">—</b></div><div><small>ระยะจาก VWAP / เกณฑ์</small><b id="insight-distance">—</b></div><div><small>เปลี่ยนจากราคาปิดก่อน</small><b id="insight-jump">—</b></div></div><div class="btc-insight-live"><small>แท่ง 1 นาทีที่กำลังก่อตัว</small><b id="insight-preview">—</b><span id="insight-tick">—</span></div><small id="insight-next"></small>';
-  document.querySelector('.context').append(intelligence);
-  const insightStyle=document.createElement('style');
-  insightStyle.textContent=`
-    .context .btc-insight{display:grid;gap:10px;padding:14px;border:1px solid #30434d;border-radius:12px;background:#0e1821;min-width:0}
-    .context .btc-insight-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-    .btc-insight-head b{font-size:12px;letter-spacing:.03em;color:#83d7c1}
-    #insight-title{font-size:clamp(16px,1.8vw,21px);line-height:1.4;color:#eaf1f3}
-    #insight-story{margin:0;color:#b9cbd3;font-size:13px;overflow-wrap:anywhere}
-    .context .btc-insight-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-    .context .btc-insight-grid>div{padding:10px;background:#16232d;border:1px solid #283a46;border-radius:8px;gap:4px;min-width:0}
-    .btc-insight-grid b{font-size:17px;overflow-wrap:anywhere}
-    .btc-insight-grid small{font-size:11px}
-    .context .btc-meter{display:block;position:relative;background:#293b47;height:6px;border-radius:8px;overflow:hidden;margin:3px 0}
-    .btc-meter i{display:block;height:100%;width:0;background:#82d9bf;border-radius:8px}
-    .btc-meter em{position:absolute;top:0;bottom:0;width:2px;background:#e5e9ed;opacity:.8}
-    .btc-flow-meter i{position:absolute;left:50%}
-    .context .btc-insight-live{border-top:1px solid #293b47;padding-top:9px;gap:4px}
-    #insight-preview{font-size:13px}#insight-tick{font-size:12px;color:#b9cbd3}#insight-next{color:#eac491}
-    @media(max-width:600px){.context .btc-insight{padding:11px;gap:8px}.context .btc-insight-grid{gap:5px}.context .btc-insight-grid>div{padding:7px}.btc-insight-grid b{font-size:14px}.btc-insight-grid small{font-size:10px}}
-  `;
-  document.head.append(insightStyle);
-  let insightView=null,insightAction='WAIT',insightReason='',insightWaiting='',openMinute=null,lastInsight=0;
-  const signed=n=>Number.isFinite(n)?(n>0?'+':'')+price(n):'—';
-  function marketTitle(v){
-    if(!v?.evidence)return 'รอข้อมูลแท่งปิด';
-    if(v.regime==='near')return 'ราคายังอยู่ใกล้ค่าเฉลี่ยซื้อขาย';
-    if(v.regime==='above')return v.evidence.jump<0?'ราคาที่ขึ้นห่างเริ่มย้อนลง':'ราคายังยืนห่างเหนือค่าเฉลี่ย';
-    return v.evidence.jump>0?'ราคาที่ลงห่างเริ่มเด้งกลับ':'ราคายังอยู่ห่างใต้ค่าเฉลี่ย';
+  let awaiting=null,deadline=null;
+  const auction=new Auction();
+  const sources=symbol==='BTCUSDT'?behaviorFeeds(()=>tryPair(false)):null;
+  const pct=v=>(100*v).toFixed(1)+'%';
+  function describe(e){
+    const ten=e.forecasts[3],m=e.live;
+    return [
+      'โอกาสขึ้นเมื่อไม่เสมอ · '+e.forecasts.map(r=>r.h+' นาที '+pct(r.p)).join(' / '),
+      'อดีตใกล้เคียง '+e.neighbors+' รอบที่ 10 นาที · ขึ้น '+ten.up+' ลง '+ten.down+' เสมอ '+(e.neighbors-ten.up-ten.down),
+      'รูปแบบ '+(e.patterns.map(p=>p.setup).join(', ')||'ยังไม่ยืนยัน')+' · แรงสุทธิ Futures '+pct(e.x.flow3)+' / Spot '+pct(e.x.spotFlow3)+' (3 นาที)',
+      'แรงสุทธิสด '+[15,30,60,180,300,900].map(k=>k+'s '+(m.windows[k]?pct(m.windows[k].flow):'—')).join(' / '),
+      'เหตุการณ์สด · '+(m.auction?.reason||'ไม่มีการทะลุกรอบที่ยังมีผล'),
+      'แรงคาดการณ์สูงสุดตามทิศ 10 นาทีที่ '+e.context.curve.peakMinute+' นาที · รอบสดคล้ายกันที่ครบผล '+(e.similar?.count??0),
+      'ระดับที่ทดสอบซ้ำด้านล่าง '+price(e.liquidity.below?.price)+' / ด้านบน '+price(e.liquidity.above?.price),
+      'สมุดคำสั่ง '+(m.book?'ส่วนต่าง '+m.book.spread.toFixed(2)+' bp · สมดุล '+pct(m.book.imbalance):'รอข้อมูล')+' · OI 5 นาที '+(m.oi===null?'—':m.oi.toFixed(2)+'%')+' · บังคับปิดที่พบ '+m.liqCount+' ครั้ง'
+    ].join('\n');
   }
-  function renderInsight(now=Date.now()){
-    const v=insightView,e=v?.evidence;
-    const fresh=!!(lastTick&&Math.abs(now-lastTick.t)<=5000&&ws?.readyState===1);
-    set('insight-title',marketTitle(v));
-    set('insight-clock',v&&lastBoundary?'แท่งปิด '+clock(lastBoundary)+' น.':'รอข้อมูลยืนยัน');
-    set('insight-story',e?'แท่งล่าสุดปิด '+price(e.close)+' USDT · '+(e.jump>0?'สูงกว่า':e.jump<0?'ต่ำกว่า':'เท่ากับ')+' ราคาปิดก่อน '+price(e.previous)+' USDT':insightReason||'กำลังอ่านข้อมูล Futures');
-    set('insight-vwap',price(e?.vwap));
-    set('insight-distance',e?signed(e.distance)+' / '+price(e.threshold):'—');
-    set('insight-jump',e?signed(e.jump)+' USDT':'—');
-    // A provisional assessment uses the very same engine on an unfinished bar.
-    // It is never passed to capture(), finalMinute() or the journal.
-    const b=openMinute;
-    const current=!!(symbol==='BTCUSDT'&&fresh&&b&&now>=b.t&&now<b.t+BTC10.MINUTE&&now-b._seen<=5000);
-    if(current){
-      const prior=finalBars.filter(x=>x.t<b.t).slice(-(BTC10.WINDOW-1));
-      const preview=BTC10.assess([...prior,b],b.t+BTC10.MINUTE);
-      set('insight-preview',preview.evidence?marketTitle(preview)+' · '+preview.reason:'รอแท่งปิดย้อนหลังครบ');
-      if(!preview.evidence)set('insight-preview','แท่งกำลังก่อตัว '+(b.c>b.o?'ขึ้นจากราคาเปิด':b.c<b.o?'ลงจากราคาเปิด':'อยู่ที่ราคาเปิด')+' · สูง '+price(b.h)+' / ต่ำ '+price(b.l));
-      const seconds=Math.max(0,Math.ceil((b.t+BTC10.MINUTE-now)/1000));
-      set('insight-tick','ราคาล่าสุด '+price(lastTick.p)+' · จากราคาเปิด '+signed(lastTick.p-b.o)+' USDT · เหลือ '+seconds+' วินาทีก่อนปิดแท่ง');
-    }else{
-      set('insight-preview',symbol!=='BTCUSDT'?'รองรับ BTCUSDT เท่านั้น':'รอแท่งสดและราคาที่ต่อเนื่อง');
-      set('insight-tick','—');
-    }
-    set('insight-next',(insightAction==='WAIT'?'กำลังรอ: ':'สถานะ: ')+(insightWaiting||'รอข้อมูลสด'));
-  }
+  $('evidence').style.whiteSpace='pre-line';
+  $('evidence').style.overflowWrap='anywhere';
   function show(view,action,reason,waiting){
     set('action',action);$('action').dataset.side=action;
-    set('regime',regimeText[view?.regime]||'รอข้อมูล');
+    set('regime',view?.regime&&view.regime!=='unready'?view.regime:'รอข้อมูล');
     set('direction',view?.direction==='HIGH'?'มองขึ้น':view?.direction==='LOW'?'มองลง':'ยังไม่ชัด');
     set('reason',reason||view?.reason||'กำลังเตรียมข้อมูล');
     set('waiting',waiting||view?.waiting||'รอข้อมูลสด');
-    insightView=view;insightAction=action;insightReason=reason||view?.reason||'กำลังเตรียมข้อมูล';insightWaiting=waiting||view?.waiting||'รอข้อมูลสด';
-    renderInsight();
-    const e=view?.evidence;
-    set('evidence',e?'กรอบรอบ VWAP '+price(e.vwap-e.threshold)+' ถึง '+price(e.vwap+e.threshold)+' USDT · ราคาปิด '+price(e.close):'—');
+    set('evidence',view?.evidence?describe(view.evidence):'—');
   }
   function unavailable(msg){pendingEntry=null;view=null;show(null,'WAIT',msg,'รอข้อมูล Futures ที่ต่อเนื่อง');}
   function feed(msg,live=false){set('feed',msg);$('feed').dataset.live=String(live);}
@@ -132,7 +87,7 @@
     try{if(await op){channel?.postMessage(1);await refresh();}else if(refreshOnDuplicate)await refresh();}catch{if(!closed)failJournal();}
   }
   if(symbol==='BTCUSDT'){
-    try{journal=await openLiveJournal();if('BroadcastChannel' in window){channel=new BroadcastChannel('btc10:v2:journal');channel.onmessage=refresh;}await refresh();}
+    try{journal=await openLiveJournal();if('BroadcastChannel' in window){channel=new BroadcastChannel('btc10:g31:journal');channel.onmessage=refresh;}await refresh();}
     catch{failJournal();}
   }else{unavailable('เครื่องยนต์ 10 นาทีใช้กับ BTCUSDT เท่านั้น');set('stats','เลือก BTCUSDT เพื่อดูสถิติ');}
   function insert(arr,b,max=800){
@@ -181,7 +136,7 @@
       if(interval==='1m'){
         const complete=raw.filter(r=>+r[6]<started).map(BTC10.fromRest).filter(BTC10.valid);
         const joined=merge(complete,finalBars.filter(b=>b.t>=(complete.at(-1)?.t??0)),BTC10.WINDOW+2);
-        finalBars.splice(0,finalBars.length,...joined);stash(true);
+        finalBars.splice(0,finalBars.length,...joined);auction.levels(finalBars);stash(true);
       }
       if(interval===chartFeed){rebuild=true;dirty=true;set('chart-status','');draw();}
     }catch(e){if(!closed&&requests.get(interval)===controller && interval===chartFeed)set('chart-status','โหลดประวัติไม่ได้ · รอแท่งสด');}
@@ -192,14 +147,33 @@
     if(journal&&!storageError)void changed(journal.record(candidate.boundary,{...v,action:'WAIT'},null));
   }
   function finalMinute(b){
+    if(!sources||b.t+BTC10.MINUTE<=lastBoundary)return;
+    clearTimeout(deadline);
+    const t=b.t+BTC10.MINUTE;
+    awaiting={b,live:{...sources.pressure.snapshot(t),auction:auction.at(t)}};
+    auction.levels(finalBars);
+    pendingEntry=null;
+    show(null,'WAIT','รอแท่ง Spot และ Futures ปิดตรงกัน','รอไม่เกิน 4 วินาที');
+    deadline=setTimeout(()=>tryPair(true),Math.max(0,b.t+64000-Date.now()));
+    tryPair(false);
+  }
+  function tryPair(force){
+    if(!awaiting||closed)return;
+    const {b,live}=awaiting;
+    if(!force&&sources.spot.at(-1)?.t!==b.t)return;
+    awaiting=null;clearTimeout(deadline);
+    evaluatePair(b,live);
+  }
+  function evaluatePair(b,live){
     if(symbol!=='BTCUSDT')return;
     const boundary=b.t+BTC10.MINUTE;
     if(boundary<=lastBoundary)return;
     lastBoundary=boundary;pendingEntry=null;
-    view=BTC10.assess(finalBars,boundary);set('observed','แท่งปิด '+clock(boundary)+' น.');
+    view=BTC10.assess(finalBars,boundary,sources.spot,live,journal?.memory);set('observed','แท่งปิด '+clock(boundary)+' น.');
     const candidate={boundary,view,close:b.c};
     if(storageError){unavailable('สมุดบันทึกไม่พร้อม');return;}
     if(Date.now()-boundary>5000||Date.now()<boundary-1000){unavailable('ข้อมูลแท่งปิดมาช้า');return;}
+    if(view.evidence&&!storageError)void changed(journal.observe(boundary,view,b.c));
     if(view.action==='WAIT'){waitRecord(candidate,view.reason,view.waiting);return;}
     pendingEntry=candidate;show(view,'WAIT',view.reason,view.waiting);
   }
@@ -223,27 +197,29 @@
       waitRecord(c,'ราคาเข้าไม่สดหรือข้อมูลซื้อขายขาดช่วง','รอจุดเข้าใหม่');return;
     }
     if(!BTC10.entryOK(c.view,c.close,tick.p)){waitRecord(c,'ราคาขยับพ้นจุดเข้าหลังแท่งปิด','รอจุดเข้าใหม่');return;}
+    const cancelled=auction.confirm(c.view,tick,sources.pressure);
+    if(cancelled){waitRecord(c,cancelled,'รอเหตุการณ์ใหม่');return;}
     const entryEpoch=epoch;
     void (async()=>{
       await changed(journal.record(c.boundary,c.view,tick));
       if(!closed&&entryEpoch===epoch&&lastBoundary===c.boundary&&latest?.boundary===c.boundary&&ws?.readyState===1&&!storageError)
-        show(c.view,c.view.action,c.view.reason,'รอวัดผลเวลา '+clock(latest.expires)+' น.');
+        show(c.view,latest.direction,c.view.reason,'รอวัดผลเวลา '+clock(latest.expires)+' น.');
     })();
   }
   function onData(d){
     if(!d)return;
     lastEvent=Date.now();
-    if(d.e==='aggTrade'){capture({t:+d.T,p:+d.p,id:+d.a});return;}
-    if(d.e==='forceOrder'){if(d.o)chart.liquidation(d.o);return;}
+    if(d.e==='aggTrade'){
+      const tick={t:+d.T,p:+d.p,id:+d.a,q:+d.q,m:d.m};
+      if(sources){sources.pressure.trade(d);auction.trade(tick);}
+      capture(tick);return;
+    }
+    if(d.e==='forceOrder'){if(d.o){chart.liquidation(d.o);sources?.pressure.liquidation(d.o);}return;}
     if(d.e!=='kline')return;
     const k=d.k, interval=k.i;
     if(interval!=='1m'&&interval!==chartFeed)return;
-    const b={t:+k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,buy:+k.V,quote:k.q==null?NaN:+k.q,_seen:Date.now()};
+    const b={t:+k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,n:+k.n,buy:+k.V,quote:k.q==null?NaN:+k.q,_seen:Date.now()};
     if(!BTC10.valid(b))return;
-    if(interval==='1m'){
-      if(k.x){if(openMinute&&openMinute.t<=b.t)openMinute=null;}
-      else if(!openMinute||b.t>=openMinute.t)openMinute=b;
-    }
     if(!histories.has(interval))histories.set(interval,[]);
     insert(histories.get(interval),b);
     if(interval===chartFeed){dirty=true;if($('chart-status').textContent.includes('โหลดประวัติไม่ได้'))set('chart-status','ใช้แท่ง Futures สดและประวัติที่มีในเครื่อง');}
@@ -254,9 +230,9 @@
     }
   }
   function disconnect(){
-    epoch++;clearTimeout(retry);retry=null;
+    epoch++;clearTimeout(deadline);awaiting=null;sources?.pressure.reset();auction.reset();auction.levels(finalBars);clearTimeout(retry);retry=null;
     if(ws){ws.onclose=ws.onmessage=ws.onerror=ws.onopen=null;ws.close();ws=null;}
-    lastTick=null;previous=null;pendingEntry=null;openMinute=null;
+    lastTick=null;previous=null;pendingEntry=null;
   }
   function connect(){
     disconnect();if(closed)return;
@@ -269,7 +245,7 @@
     ws.onopen=()=>{if(generation!==epoch)return;lastEvent=Date.now();feed('รอราคาสด');if(!requests.has('1m')&&Date.now()-(attempts.get('1m')||0)>5000)void seed('1m');if(chartFeed!=='1m')void seed(chartFeed);};
     ws.onmessage=e=>{if(generation!==epoch)return;try{const msg=JSON.parse(e.data);if(msg.data){backoff=1000;onData(msg.data);}}catch(err){console.error('Market message',err);}};
     ws.onerror=()=>ws?.close();
-    ws.onclose=()=>{if(generation!==epoch||closed)return;ws=null;lastTick=null;previous=null;
+    ws.onclose=()=>{if(generation!==epoch||closed)return;ws=null;lastTick=null;previous=null;clearTimeout(deadline);awaiting=null;
       feed('ขาดการเชื่อมต่อ');if(symbol==='BTCUSDT')unavailable('ขาดการเชื่อมต่อข้อมูลสด');
       retry=setTimeout(connect,backoff);backoff=Math.min(30000,backoff*2);};
   }
@@ -293,7 +269,7 @@
     if(!fresh&&view){unavailable('ราคาซื้อขายล่าสุดเก่าเกิน 5 วินาที');}
     else if(view&&now>lastBoundary+65000){unavailable('ยังไม่ได้รับแท่งปิดรอบล่าสุด');}
     if(pendingEntry&&now>pendingEntry.boundary+5000){const c=pendingEntry;pendingEntry=null;waitRecord(c,'หมดเวลารอราคาเข้า','รอแท่งถัดไป');}
-    if(now-lastInsight>=1000&&!document.hidden){lastInsight=now;renderInsight(now);}
+
     if(latest?.result==='pending'){
       const sec=Math.max(0,Math.ceil((latest.expires-now)/1000));
       set('countdown',Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'));
@@ -304,6 +280,6 @@
     }
   },250);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!closed){rebuild=true;dirty=true;void refresh();}});
-  window.addEventListener('pagehide',()=>{closed=true;stash(true);disconnect();clearInterval(timer);for(const c of requests.values())c.abort();chart.destroy();channel?.close();journal?.close();},{once:true});
+  window.addEventListener('pagehide',()=>{closed=true;sources?.close();stash(true);disconnect();clearInterval(timer);for(const c of requests.values())c.abort();chart.destroy();channel?.close();journal?.close();},{once:true});
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 })().catch(error=>{document.getElementById('feed').textContent='เปิดหน้าตลาดไม่สำเร็จ';document.getElementById('reason').textContent=error.message;});

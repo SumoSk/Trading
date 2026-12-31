@@ -1,61 +1,143 @@
-/* BTCUSDT perpetual, one closed-minute decision per minute. Rules frozen before replay. */
-(function (root) {
-  'use strict';
-  const VERSION = 'BTC10-2.0';
-  const MINUTE = 60000;
-  const HORIZON = 10 * MINUTE;
-  const WINDOW = 31;
-  const EXTENSION = 1.5;
-  const median = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
-  function valid(b) {
-    return b && Number.isSafeInteger(b.t) && b.t % MINUTE === 0 &&
-      [b.o,b.h,b.l,b.c,b.v,b.buy].every(Number.isFinite) && b.l > 0 &&
-      b.h >= Math.max(b.o,b.c) && b.l <= Math.min(b.o,b.c) &&
-      b.v >= 0 && b.buy >= 0 && b.buy <= b.v;
+'use strict';
+(function(root){
+  const node=typeof module!=='undefined';
+  const F=node?require('./features'):root.BehaviorFeatures;
+  if(node)require('./model');
+  const C=node?require('./context'):root.BehaviorContext;
+  const build=node?require('./inference'):root.buildForecast;
+  const VERSION='BTC10-3.1',MINUTE=60000,HORIZON=600000,WINDOW=F.window;
+  let predict;
+  function valid(b){
+    return b&&Number.isSafeInteger(b.t)&&b.t%MINUTE===0&&
+      [b.o,b.h,b.l,b.c,b.v,b.buy,b.n].every(Number.isFinite)&&b.l>0&&
+      b.h>=Math.max(b.o,b.c)&&b.l<=Math.min(b.o,b.c)&&
+      b.v>=0&&b.buy>=0&&b.buy<=b.v&&b.n>=0;
   }
-  function fromRest(r) {
-    return {t:+r[0], o:+r[1], h:+r[2], l:+r[3], c:+r[4], v:+r[5], buy:+r[9], quote:r[7]==null?NaN:+r[7]};
+  function fromRest(r){
+    return {t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5],quote:+r[7],n:+r[8],buy:+r[9]};
   }
-  function assess(bars, boundary) {
-    const b = bars.slice(-WINDOW);
-    const wait = {direction:null, action:'WAIT', regime:'unready', setup:null, evidence:null,
-      reason:'รอแท่งปิด 31 แท่งที่ต่อเนื่องกัน', waiting:'รอข้อมูล BTC Futures ครบ'};
-    if (b.length !== WINDOW || !b.every(valid) || b.at(-1).t + MINUTE !== boundary ||
-        b.some((x,i) => i > 0 && x.t !== b[i-1].t + MINUTE)) return wait;
-    const last = b.at(-1), prior = b.slice(0,-1);
-    const ranges = prior.slice(1).map((x,i) => Math.max(x.h-x.l, Math.abs(x.h-prior[i].c), Math.abs(x.l-prior[i].c)));
-    const scale = median(ranges);
-    if (!(scale > 0)) return {...wait, reason:'ช่วงราคาย้อนหลังแคบเกินไป'};
-    // USD-M quote turnover / BTC base volume gives the actual traded VWAP.
-    const recent = b.slice(-30);
-    if (recent.some(x => !Number.isFinite(x.quote) || x.quote < 0 ||
-        (x.v > 0 && x.quote <= 0) || (x.v === 0 && x.quote !== 0))) {
-      return {...wait, reason:'ข้อมูลมูลค่าซื้อขายของแท่งย้อนหลังยังไม่ครบ',
-        waiting:'รอแท่ง Futures ที่มีทั้งปริมาณ BTC และมูลค่า USDT'};
+  function seriesOK(a,t){
+    return a.length===WINDOW&&a.every((b,i)=>valid(b)&&b.t===t-(WINDOW-i)*MINUTE);
+  }
+  function structure(x){
+    const trend=x.r60*.5+x.r15*.3+x.r240*.2;
+    return x.volRatio>2.5?'ผันผวนสูง':trend>.55?'ขาขึ้น':trend<-.55?'ขาลง':'แกว่งในกรอบ';
+  }
+  // Return explicit candidates only after confirmation. Opposite candidates cancel.
+  function patterns(x,b,scale,high,low){
+    const out=[];
+    for(const d of [1,-1]){
+      const side=d===1?'HIGH':'LOW';
+      const add=(setup,label,stop)=>out.push({setup,label,d,side,stop});
+      const wick=d===1?x.lowerWick:x.upperWick;
+      const rejected=d===1?x.lowBreak:x.highBreak;
+      const backInside=d===1?x.lowerGap:x.upperGap;
+      const turn=d*x.flow1>.04&&d*x.pressureShift>.08;
+      const trend=d*x.r60>.35&&d*x.r15>.35;
+      if(rejected>.08&&backInside>.08&&wick>.25&&turn&&d*(b.c-b.o)>0)
+        add('failed-breakout','ทะลุกรอบแล้วปิดกลับ พร้อมแรงสวน',d===1?low:high);
+      if(-d*x.flow3>.08&&x.volumeRatio>1.1&&d*x.pressureShift>.12&&
+          Math.abs(x.r3)<.5&&wick>.25&&d*x.r1>.05)
+        add('absorption','แรงเดิมขยับราคาได้น้อยและเริ่มถูกสวน',d===1?b.l:b.h);
+      if(trend&&d*x.r3>.5&&d*x.r1>.12&&d*x.flow3>.12&&d*x.flow1>.08&&
+          d*x.spot5>0&&d*x.impact>.1&&wick<.4&&x.volumeRatio>.75)
+        add('momentum','แรงซื้อขายกับราคาต่อเนื่องทั้งสองตลาด',b.c-d*.45*scale);
+      const retrace=(x.r3*Math.sqrt(3)-x.r1)*d;
+      if(trend&&retrace<-.25&&retrace>-2&&turn&&d*x.r1>.15&&d*x.spot1>0&&d*x.r5>-.5)
+        add('pullback','พักตัวแล้วแรงกลับตามแนวโน้ม',d===1?b.l:b.h);
     }
-    const totalVolume=recent.reduce((sum,x)=>sum+x.v,0);
-    const lastThree=recent.slice(-3);
-    const volume3=lastThree.reduce((sum,x)=>sum+x.v,0);
-    if (!(totalVolume>0 && volume3>0)) return {...wait,reason:'ยังไม่มีปริมาณซื้อขายเพียงพอสำหรับคำนวณ'};
-    const vwap=recent.reduce((sum,x)=>sum+x.quote,0)/totalVolume;
-    const distance=last.c-vwap;
-    const jump=last.c-prior.at(-1).c;
-    const threshold=EXTENSION*scale;
-    const evidence={vwap,scale,distance,jump,threshold,close:last.c,previous:prior.at(-1).c,
-      flow:2*lastThree.reduce((sum,x)=>sum+x.buy,0)/volume3-1};
-    if (Math.abs(distance)<=threshold) {
-      return {...wait,regime:'near',evidence,reason:'ราคาปิดยังอยู่ใกล้ราคาเฉลี่ยซื้อขาย 30 นาที',
-        waiting:'รอราคาห่างจากค่าเฉลี่ยเกิน 1.5 เท่าของช่วงราคาปกติ'};
+    return out;
+  }
+  const NEED_LIVE='รอแรงซื้อขายต่อเนื่อง 60 วินาทีและสมุดคำสั่งสด';
+  function shadowGate(e){
+    const {patterns:list,forecasts,live,x}=e;
+    const chosen=list[0],ten=forecasts[3];
+    if(!chosen)return 'ยังไม่มีรูปแบบที่ยืนยันครบ';
+    const d=chosen.d;
+    if(list.some(r=>r.d!==d))return 'รูปแบบราคาให้ทิศทางขัดกัน';
+    if(d*(ten.p-.5)<.06)return 'โมเดล 10 นาทียังไม่ยืนยันทิศทางถึง 56%';
+    if(ten.up+ten.down<50||e.distance>6)return 'ตัวอย่างอดีตใกล้เคียงไม่พอ';
+    if(d*ten.match<-.12)return 'เหตุการณ์คล้ายกันในอดีตเอนเอียงฝั่งตรงข้าม';
+    if(d*(forecasts[2].p-.5)<-.03||d*(forecasts[4].p-.5)<-.03)return 'ผล 5 หรือ 15 นาทีสวนทางชัดเจน';
+    if(d*x.spot5<-.55&&d*x.spotFlow3<0)return 'Spot ไม่สนับสนุน';
+    if(x.volRatio>3||Math.abs(x.r1)>4)return 'ราคาเปลี่ยนฉับพลัน';
+    return NEED_LIVE;
+  }
+  // Production candidate policy fixed before December replay. Pattern labels
+  // are measured independently and cannot force, flip or veto a direction.
+  function gate(e){
+    const {forecasts,live,x}=e,ten=forecasts[3],d=ten.p>.5?1:-1;
+    if(Math.abs(ten.p-.5)<.06)return 'โมเดล 10 นาทียังไม่ถึงเกณฑ์ 56%';
+    if(d*(forecasts[2].p-.5)<-.03||d*(forecasts[4].p-.5)<-.03)
+      return 'สัญญาณ 5 หรือ 15 นาทีสวนทางชัดเจน';
+    if(x.volRatio>3||Math.abs(x.r1)>4)return 'ราคาเปลี่ยนฉับพลัน';
+    const w=live?.windows,book=live?.book;
+    if(!w?.[15]||!w[30]||!w[60]||!book)return NEED_LIVE;
+    if(live.auction&&!live.auction.d)return live.auction.reason;
+    if(live.auction?.d===-d)return 'ทิศทางที่ตลาดยืนยันหลังทะลุกรอบสวนกับโมเดล';
+    if(e.context&&!e.context.vector)return 'ข้อมูลแรงสะสมไม่สมบูรณ์';
+    if(e.context?.reversal===-d)return 'แรงเดิมถูกดูดซับและมีแรงสวนพร้อมราคายืนยัน';
+    if(e.context?.curve.shortAgainst&&e.context.persistent===-d)
+      return 'แรงสะสมยังสวนทิศทางและโมเดลระยะสั้นยังไม่กลับ';
+    if(e.similar?.veto===-d)return 'ตัวอย่างฟีดสดที่ครบกำหนดแล้วขัดกับโมเดล';
+    if(book.spread>2||d*book.imbalance<-.45)return 'สเปรดกว้างหรือสมุดคำสั่งต้านทิศทาง';
+    if(d*w[15].flow<-.08||d*w[30].move<-.5||d*w[60].flow<-.25)return 'แรงซื้อขายช่วงท้ายไม่ยืนยัน';
+    const opposing=d>0?'ask':'bid',wall=book[opposing+'Wall'];
+    const gap=d*(wall.price-e.close)/e.scale;
+    if(gap>=0&&gap<.35&&wall.persistence>.6&&wall.refills>=2&&wall.executed>0&&wall.netAdded>=wall.netRemoved)
+      return 'กำแพงใกล้ราคายังถูกเติมต่อเนื่อง';
+    if(live.oi!==null&&live.oi>.25&&d*x.basisChange>2&&d*x.spot1<=0)
+      return 'Open Interest เร่งขึ้นแต่ Spot ไม่ตาม';
+    if(live.liqCount&&d*live.liqNet>0&&d*w[15].move<=0&&Math.abs(live.liqNet)>.1*w[60].total)
+      return 'แรงบังคับปิดสถานะสูงแต่ราคาไม่ตาม';
+    if(w[180]&&w[300]&&w[900]&&[180,300,900].every(k=>w[k].flow*d<-.25)&&d*w[30].move<0)
+      return 'แรงสะสม 3 ถึง 15 นาทีสวนทางและราคายังไม่กลับ';
+    return null;
+  }
+  function liquidity(f,scale){
+    // Local extrema only after the adjacent candle has CLOSED. Cluster repeat
+    // tests separately from a coarse volume profile using typical prices.
+    const buckets=new Map(),pivots=[],step=scale*.25,last=f.at(-1).c;
+    for(let j=1;j<f.length-1;j++){
+      const b=f[j],k=Math.round((b.h+b.l+b.c)/(3*step));
+      buckets.set(k,(buckets.get(k)||0)+b.v);
+      for(const side of ['h','l']){
+        const d=side==='h'?1:-1,price=b[side];
+        if(d*(price-f[j-1][side])<=0||d*(price-f[j+1][side])<0)continue;
+        const zone=pivots.find(z=>z.side===side&&Math.abs(z.price-price)<=step);
+        if(zone){zone.price=(zone.price*zone.hits+price)/(zone.hits+1);zone.hits++;}
+        else pivots.push({side,price,hits:1});
+      }
     }
-    const above=distance>0,regime=above?'above':'below';
-    const direction=above?'LOW':'HIGH';
-    if (Math.sign(jump)!==-Math.sign(distance)) {
-      return {...wait,regime,evidence,reason:above?'ราคายังอยู่สูงกว่า VWAP และแท่งล่าสุดยังไม่ปิดลง':'ราคายังอยู่ต่ำกว่า VWAP และแท่งล่าสุดยังไม่ปิดขึ้น',
-        waiting:above?'รอแท่งปิดต่ำกว่าแท่งก่อน ขณะที่ราคายังห่างเหนือ VWAP':'รอแท่งปิดสูงกว่าแท่งก่อน ขณะที่ราคายังห่างใต้ VWAP'};
-    }
-    return {action:direction,direction,regime,setup:'vwap-reversion',evidence,
-      reason:above?'ราคาห่างเหนือ VWAP และเริ่มปิดย้อนลง':'ราคาห่างใต้ VWAP และเริ่มปิดย้อนขึ้น',
-      waiting:'รอราคาซื้อขายสดภายใน 5 วินาทีหลังปิดแท่ง'};
+    const levels=pivots.filter(z=>z.hits>=2).sort((a,b)=>Math.abs(a.price-last)-Math.abs(b.price-last));
+    const volumeNodes=[...buckets.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>({price:k*step,v}));
+    return {above:levels.find(z=>z.price>last&&z.side==='h')||null,
+      below:levels.find(z=>z.price<last&&z.side==='l')||null,volumeNodes};
+  }
+  function assess(bars,boundary,spot=[],live=null,history=null){
+    const wait=reason=>({action:'WAIT',regime:'unready',reason,waiting:'รอข้อมูลครบที่แท่งปิดถัดไป'});
+    const f=bars.slice(-WINDOW),s=spot.slice(-WINDOW);
+    if(!seriesOK(f,boundary))return wait('ต้องใช้แท่ง Futures ปิดติดกัน 241 แท่ง');
+    if(!seriesOK(s,boundary))return wait('รอ Spot ปิดตรงนาทีกับ Futures');
+    const a=F.extract(f,s,WINDOW-1);
+    if(!a)return wait('ช่วงราคาและปริมาณไม่พอ');
+    let inferred;
+    try{predict??=build(root.BehaviorModel,F);inferred=predict(a.x);}
+    catch(err){return wait('โมเดลไม่พร้อม · '+err.message);}
+    const x=Object.fromEntries(F.names.map((name,i)=>[name,a.x[i]]));
+    const b=f.at(-1),list=patterns(x,b,a.scale,a.high,a.low);
+    const evidence={...inferred,x,live,liquidity:liquidity(f,a.scale),high:a.high,low:a.low,scale:a.scale,close:b.c,patterns:list};
+    evidence.context=C.analyze(evidence);
+    evidence.similar=C.compare(evidence.context,history,boundary);
+    evidence.shadowReason=shadowGate(evidence);
+    const reason=gate(evidence),p=evidence.forecasts[3].p,d=p>.5?1:-1;
+    const action=reason?'WAIT':d>0?'HIGH':'LOW';
+    return {action,direction:reason?null:action,regime:structure(x),setup:'calibrated-10m',stop:b.c-d*.25*a.scale,
+      evidence,reason:reason||'โมเดล 10 นาทีผ่านเกณฑ์และฟีดสดยืนยัน · '+(100*Math.max(p,1-p)).toFixed(1)+'%',waiting:reason?'ตรวจใหม่เมื่อแท่งถัดไปปิด':'ยืนยันราคาภายใน 5 วินาที'};
+  }
+  function entryOK(view,close,price){
+    const d=view.action==='HIGH'?1:view.action==='LOW'?-1:0;
+    return !!d&&Number.isFinite(price)&&price>0&&d*(price-view.stop)>0&&Math.abs(price-close)<=.25*view.evidence.scale;
   }
   function outcome(direction, entry, exit) {
     if (exit === entry) return 'tie';
@@ -67,10 +149,6 @@
         previous.id+1 !== tick.id || previous.t >= row.expires) return {result:'missing'};
     return {result:outcome(row.direction,row.price,tick.p),exit:tick.p,exitTime:tick.t};
   }
-  function entryOK(view, close, price) {
-    return view.action !== 'WAIT' && Number.isFinite(price) && price > 0 && Math.abs(price-close) <= .25*view.evidence.scale;
-  }
-  const api = {VERSION,MINUTE,HORIZON,WINDOW,entryOK,fromRest,valid,assess,outcome,settle};
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else root.BTC10 = Object.freeze(api);
+  const api={VERSION,MINUTE,HORIZON,WINDOW,valid,fromRest,assess,entryOK,outcome,settle,patterns,gate,shadowGate,NEED_LIVE};
+  if(node)module.exports=api;else root.BTC10=Object.freeze(api);
 })(globalThis);
