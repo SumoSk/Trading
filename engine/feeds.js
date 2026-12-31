@@ -2,7 +2,7 @@
 // One closed-spot feed plus a dedicated public depth feed. Do not mix with /market.
 window.behaviorFeeds=function(onSpot){
   const pressure=new Pressure(),spot=[],sockets=new Set(),timers=new Set();
-  let stopped=false,loading=false;
+  let openSpot=null,stopped=false,loading=false;
   const controller=new AbortController();
   function connect(url,accept){
     if(stopped)return;
@@ -57,12 +57,14 @@ window.behaviorFeeds=function(onSpot){
   }
   connect('wss://fstream.binance.com/public/ws/btcusdt@depth20@100ms',d=>pressure.book(d));
   connect('wss://data-stream.binance.vision/ws/btcusdt@kline_1m',d=>{
-    if(!d.k?.x)return;
+    if(!d.k)return;
     const k=d.k,b={t:+k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,n:+k.n,buy:+k.V,quote:+k.q};
-    if(BTC10.valid(b))join([b]);
+    if(!BTC10.valid(b))return;
+    if(k.x)join([b]);
+    else if(!openSpot||openSpot.t<=b.t)openSpot={...b,_seen:Date.now()};
   });
   void poll();const timer=setInterval(poll,30000);
-  return {pressure,spot,close(){
+  return {pressure,spot,get openSpot(){return openSpot;},close(){
     stopped=true;controller.abort();clearInterval(timer);
     for(const t of timers)clearTimeout(t);
     for(const socket of sockets)socket.close();

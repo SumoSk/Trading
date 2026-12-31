@@ -34,6 +34,18 @@
   let awaiting=null,deadline=null;
   const auction=new Auction();
   const sources=symbol==='BTCUSDT'?behaviorFeeds(()=>tryPair(false)):null;
+  let openFutures=null,lastPreview=0;
+  $('now-panel').hidden=!sources;
+  function preview(now){
+    if(!sources||document.hidden||now-lastPreview<250)return;
+    lastPreview=now;
+    const r=Realtime.preview(BTC10,{now,tick:lastTick,futures:finalBars,spot:sources.spot,
+      fbar:openFutures,sbar:sources.openSpot,pressure:sources.pressure,auction,memory:journal?.memory});
+    set('now-action',r.action);$('now-action').dataset.side=r.action;
+    set('now-clock',r.time?'ราคาล่าสุด '+clock(r.time):'กำลังรอข้อมูล');
+    set('now-label',r.action==='WAIT'?'รออะไรอยู่':'แนวโน้มอีก 10 นาที · ยังเปลี่ยนได้');
+    set('now-reason',r.reason);set('now-detail',r.detail||'รอข้อมูลครบ');
+  }
   const pct=v=>(100*v).toFixed(1)+'%';
   function describe(e){
     const ten=e.forecasts[3],m=e.live;
@@ -44,6 +56,7 @@
     const timing=(label,r)=>label+' '+pct(r.within10/h.n)+' ภายใน 10 นาที'+(r.n?' · เวลากลาง '+r.median+' นาที':'');
     return [
       'ปรับตามตลาด '+e.adaptive.regime+' · ตัวประเมินที่มีน้ำหนัก '+Object.values(e.adaptive.experts).filter(r=>r.weight>0).length+' · ผลสดกลุ่มเดียวกัน '+e.adaptive.actual+' รอบ',
+      Realtime.numbers(e),
       'โอกาสขึ้นจากโมเดลฐานเมื่อไม่เสมอ · '+e.forecasts.map(r=>r.h+' นาที '+pct(r.p)).join(' / '),
       'อดีตใกล้เคียง '+e.neighbors+' รอบที่ 10 นาที · ขึ้น '+ten.up+' ลง '+ten.down+' เสมอ '+(e.neighbors-ten.up-ten.down),
       'สมดุล · Futures '+state(f)+' / Spot '+state(pair?.spot),
@@ -186,7 +199,7 @@
     if(storageError){unavailable('สมุดบันทึกไม่พร้อม');return;}
     if(Date.now()-boundary>5000||Date.now()<boundary-1000){unavailable('ข้อมูลแท่งปิดมาช้า');return;}
     if(view.evidence&&!storageError)void changed(journal.observe(boundary,view,b.c));
-    if(view.action==='WAIT'){waitRecord(candidate,view.reason,view.waiting);return;}
+    if(view.action==='WAIT'){waitRecord(candidate,Realtime.explain(view),'ข้ามรอบนี้ · ดูผลระหว่างแท่งที่แผงวิเคราะห์สด');return;}
     pendingEntry=candidate;show(view,'WAIT',view.reason,view.waiting);
   }
   function finish(row,result){
@@ -209,7 +222,7 @@
       waitRecord(c,'ราคาเข้าไม่สดหรือข้อมูลซื้อขายขาดช่วง','รอจุดเข้าใหม่');return;
     }
     const checked=BTC10.recheck(c,tick,sources.pressure,auction,journal.memory);
-    if(!checked.ok){waitRecord(c,checked.reason,'รอจุดเข้าใหม่');return;}
+    if(!checked.ok){waitRecord(c,checked.reason.includes('โมเดลไม่ถึง')?'น้ำหนักทิศทางลดลงก่อนยืนยันราคา':checked.reason,'รอจุดเข้าใหม่');return;}
     c.view=checked.view;
     const entryEpoch=epoch;
     void (async()=>{
@@ -232,6 +245,7 @@
     if(interval!=='1m'&&interval!==chartFeed)return;
     const b={t:+k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,n:+k.n,buy:+k.V,quote:k.q==null?NaN:+k.q,_seen:Date.now()};
     if(!BTC10.valid(b))return;
+    if(interval==='1m'&&!k.x&&(!openFutures||b.t>=openFutures.t))openFutures=b;
     if(!histories.has(interval))histories.set(interval,[]);
     insert(histories.get(interval),b);
     if(interval===chartFeed){dirty=true;if($('chart-status').textContent.includes('โหลดประวัติไม่ได้'))set('chart-status','ใช้แท่ง Futures สดและประวัติที่มีในเครื่อง');}
@@ -242,7 +256,7 @@
     }
   }
   function disconnect(){
-    epoch++;clearTimeout(deadline);awaiting=null;sources?.pressure.reset();auction.reset();auction.levels(finalBars);clearTimeout(retry);retry=null;
+    epoch++;openFutures=null;clearTimeout(deadline);awaiting=null;sources?.pressure.reset();auction.reset();auction.levels(finalBars);clearTimeout(retry);retry=null;
     if(ws){ws.onclose=ws.onmessage=ws.onerror=ws.onopen=null;ws.close();ws=null;}
     lastTick=null;previous=null;pendingEntry=null;
   }
@@ -275,6 +289,7 @@
   void seed('1m');connect();
   const timer=setInterval(()=>{
     const now=Date.now(),fresh=lastTick&&Math.abs(now-lastTick.t)<=5000;
+    preview(now);
     if(dirty && now-lastDraw>=250)draw();
     if(lastTick){set('price',price(lastTick.p));feed(fresh?'ข้อมูลสด':'ราคาไม่อัปเดต',!!fresh);}
     if(ws&&now-lastEvent>25000){connect();return;}

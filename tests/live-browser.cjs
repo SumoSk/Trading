@@ -45,6 +45,14 @@ async function check(type,options,name){
       await tick(2,boundary+31,103);
       await page.waitForFunction(()=>document.querySelector('#evidence').textContent.includes('15 นาที'),null,{timeout:5000});
       assert.equal(await page.locator('#action').textContent(),'WAIT');
+      const partial={e:'kline',k:{...bar.k,t:boundary,x:false}};
+      await page.clock.setSystemTime(boundary+11000);
+      spot.send(JSON.stringify(partial));await send(partial);
+      await send({e:'aggTrade',a:3,T:boundary+11000,p:'103',m:false,q:'2'});
+      await page.waitForFunction(()=>document.querySelector('#now-detail').textContent.includes('ขึ้น'),null,{timeout:5000});
+      assert.ok((await page.locator('#now-reason').textContent()).includes('สะสมแรง'));
+      assert.equal(await page.locator('#now-action').textContent(),'WAIT');
+      assert.ok(!(await page.locator('#reason').textContent()).includes('56%'));
       const state=await page.evaluate(async t=>{
         const j=await openLiveJournal();
         const v={action:'HIGH',reason:'test',setup:'test'};

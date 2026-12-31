@@ -118,7 +118,7 @@
     return {above:levels.find(z=>z.price>last&&z.side==='h')||null,
       below:levels.find(z=>z.price<last&&z.side==='l')||null,volumeNodes};
   }
-  function assess(bars,boundary,spot=[],live=null,history=null){
+  function assess(bars,boundary,spot=[],live=null,history=null,asOf=boundary){
     const wait=reason=>({action:'WAIT',regime:'unready',reason,waiting:'รอข้อมูลครบที่แท่งปิดถัดไป'});
     const f=bars.slice(-WINDOW),s=spot.slice(-WINDOW);
     if(!seriesOK(f,boundary))return wait('ต้องใช้แท่ง Futures ปิดติดกัน 241 แท่ง');
@@ -131,7 +131,7 @@
     const x=Object.fromEntries(F.names.map((name,i)=>[name,a.x[i]]));
     const b=f.at(-1),list=patterns(x,b,a.scale,a.high,a.low);
     const evidence={...inferred,x,live,liquidity:liquidity(f,a.scale),equilibrium:Q.analyze(f,s),high:a.high,low:a.low,scale:a.scale,close:b.c,patterns:list};
-    return evaluate(evidence,boundary,history);
+    return evaluate(evidence,asOf,history);
   }
   function evaluate(evidence,boundary,history){
     const {x,close,scale}=evidence;

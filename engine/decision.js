@@ -96,7 +96,7 @@
     const dynamic=eq.d&&memory===eq.d&&support.lower>.54&&live===eq.d&&
       (!patterns||patterns===eq.d)&&Math.sign(e.forecasts[2].p-.5)===eq.d;
     if(dynamic&&strong&&base!==eq.d)return stop('สมดุลกับโมเดลหลักให้ทิศทางตรงข้าม');
-    if(!strong&&!behavior&&!dynamic)return stop('โมเดลไม่ถึง 56% และหลักฐานพฤติกรรมยังไม่ครบ');
+    if(!strong&&!behavior&&!dynamic)return stop('ทิศทางยังไม่ชัดและแรงซื้อขายยังไม่ยืนยัน');
     const d=dynamic?eq.d:behavior?setup:base;
     if(eq.veto===d)return stop(eq.kind==='return'?'แรงพยุงราคาเริ่มหมดและมีแรงสวนสด':'ทั้งสองตลาดยืนฐานใหม่พร้อมแรงต่อเนื่อง');
     if(patterns===-d&&memory===-d)return stop('รูปแบบและเหตุการณ์คล้ายกันสวนทาง');
