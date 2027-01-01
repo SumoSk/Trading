@@ -84,6 +84,21 @@
     const stat=pair.key&&root.EquilibriumHistory?.[pair.key];
     return {...pair,history:stat||null};
   }
-  const api={observe,classify,analyze};
+  function single(rows){
+    const f=observe(rows);if(!f)return null;
+    const age=f.age<=3?'early':'late';
+    const key=f.age?[f.state,f.side,'futures',age].join('/'):null;
+    let history=null;
+    // Combine disjoint recorded counts. Never average conditional medians.
+    if(key)for(const [name,r] of Object.entries(root.EquilibriumHistory||{})){
+      const [state,side,,band]=name.split('/');
+      if(state!==f.state||+side!==f.side||age!==band)continue;
+      history??={n:0,up:0,down:0,back:{n:0,within10:0},hold:{n:0,within10:0}};
+      for(const field of ['n','up','down'])history[field]+=r[field];
+      for(const field of ['back','hold'])for(const k of ['n','within10'])history[field][k]+=r[field][k];
+    }
+    return {futures:f,key,history,agreement:'futures'};
+  }
+  const api={observe,classify,analyze,single};
   if(typeof module!=='undefined')module.exports=api;else root.Equilibrium=api;
 })(globalThis);

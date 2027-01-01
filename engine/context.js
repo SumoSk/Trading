@@ -31,7 +31,7 @@ function analyze(e){
   const pressure=(side)=>(b[side+'Add']-b[side+'Remove'])/Math.max(1e-6,b[side+'Add']+b[side+'Remove']);
   const v=[last.flow*3,prior.flow*3,older.flow*3,last.move/scaleBP,older.move/scaleBP,
     result.acceleration,result.speedChange,b.imbalance*3,pressure('bid')*3,pressure('ask')*3,
-    e.x.r15,e.x.r60,e.x.spotFlow3*3,e.x.basisChange,e.x.volRatio-1,result.absorbed,result.reversal];
+    e.x.r15,e.x.r60,(e.futuresOnly?e.x.flow3:e.x.spotFlow3)*3,e.futuresOnly?e.x.r3:e.x.basisChange,e.x.volRatio-1,result.absorbed,result.reversal];
   if(v.every(Number.isFinite))result.vector=v.map(clamp);
   return result;
 }

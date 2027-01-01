@@ -51,7 +51,7 @@ for(const d of [-1,1]){
  const decision=D.decide(e);
  assert.equal(decision.d,0);assert.equal(decision.eq.veto,-d);
  assert.match(decision.reason,/ยืนฐานใหม่/);
- assert.equal(Qlive.VERSION,'BTC10-3.5');
+ assert.equal(Qlive.VERSION,'BTC10-3.6');
 }
 // Use real archive priors. Pullback above/below a migrated plateau with
 // an opposing reversal differs from a continuation or a return to the old base.

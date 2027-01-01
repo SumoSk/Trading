@@ -9,8 +9,8 @@
   if(node)require('./equilibrium-history');
   const Q=node?require('./equilibrium'):root.Equilibrium;
   const A=node?require('./adaptive'):root.Adaptive;
-  const VERSION='BTC10-3.5',MINUTE=60000,HORIZON=600000,WINDOW=F.window;
-  let predict;
+  const VERSION='BTC10-3.6',MINUTE=60000,HORIZON=600000,WINDOW=F.window;
+  let predict,predictFutures;
   function valid(b){
     return b&&Number.isSafeInteger(b.t)&&b.t%MINUTE===0&&
       [b.o,b.h,b.l,b.c,b.v,b.buy,b.n].every(Number.isFinite)&&b.l>0&&
@@ -44,10 +44,10 @@
           Math.abs(x.r3)<.5&&wick>.25&&d*x.r1>.05)
         add('absorption','แรงเดิมขยับราคาได้น้อยและเริ่มถูกสวน',d===1?b.l:b.h);
       if(trend&&d*x.r3>.5&&d*x.r1>.12&&d*x.flow3>.12&&d*x.flow1>.08&&
-          d*x.spot5>0&&d*x.impact>.1&&wick<.4&&x.volumeRatio>.75)
-        add('momentum','แรงซื้อขายกับราคาต่อเนื่องทั้งสองตลาด',b.c-d*.45*scale);
+          d*(x.spot5??x.r5)>0&&d*x.impact>.1&&wick<.4&&x.volumeRatio>.75)
+        add('momentum','แรงซื้อขายกับราคา Futures ต่อเนื่อง',b.c-d*.45*scale);
       const retrace=(x.r3*Math.sqrt(3)-x.r1)*d;
-      if(trend&&retrace<-.25&&retrace>-2&&turn&&d*x.r1>.15&&d*x.spot1>0&&d*x.r5>-.5)
+      if(trend&&retrace<-.25&&retrace>-2&&turn&&d*x.r1>.15&&d*(x.spot1??x.flow1)>0&&d*x.r5>-.5)
         add('pullback','พักตัวแล้วแรงกลับตามแนวโน้ม',d===1?b.l:b.h);
     }
     return out;
@@ -77,6 +77,10 @@
     if(x.volRatio>3||Math.abs(x.r1)>4)return 'ราคาเปลี่ยนฉับพลัน';
     const w=live?.windows,book=live?.book;
     if(!w?.[15]||!w[30]||!w[60]||!book)return NEED_LIVE;
+    if(e.futuresOnly&&e.decision?.source==='model'){
+      if(d*ten.raw<=0)return 'โมเดลตรวจซ้ำของ Futures ยังไม่ยืนยันทิศทาง';
+      if(d*w[15].flow<=0||d*w[30].move<=0)return 'รอแรงสุทธิ 15 วินาทีและราคา Futures 30 วินาทียืนยันฝั่งเดียวกัน';
+    }
     if(live.auction&&!live.auction.d)return live.auction.reason;
     if(live.auction?.d===-d)return 'ทิศทางที่ตลาดยืนยันหลังทะลุกรอบสวนกับโมเดล';
     if(e.context&&!e.context.vector)return 'ข้อมูลแรงสะสมไม่สมบูรณ์';
@@ -90,8 +94,8 @@
     const gap=d*(wall.price-e.close)/e.scale;
     if(gap>=0&&gap<.35&&wall.persistence>.6&&wall.refills>=2&&wall.executed>0&&wall.netAdded>=wall.netRemoved)
       return 'กำแพงใกล้ราคายังถูกเติมต่อเนื่อง';
-    if(live.oi!==null&&live.oi>.25&&d*x.basisChange>2&&d*x.spot1<=0)
-      return 'Open Interest เร่งขึ้นแต่ Spot ไม่ตาม';
+    if(live.oi!==null&&live.oi>.25&&d*w[60].move>2&&d*w[15].move<=0&&d*w[15].flow<=0)
+      return 'Open Interest เร่งขึ้นแต่ราคาและแรง Futures ช่วงท้ายไม่ตาม';
     if(live.liqCount&&d*live.liqNet>0&&d*w[15].move<=0&&Math.abs(live.liqNet)>.1*w[60].total)
       return 'แรงบังคับปิดสถานะสูงแต่ราคาไม่ตาม';
     if(w[180]&&w[300]&&w[900]&&[180,300,900].every(k=>w[k].flow*d<-.25)&&d*w[30].move<0)
@@ -120,18 +124,22 @@
   }
   function assess(bars,boundary,spot=[],live=null,history=null,asOf=boundary){
     const wait=reason=>({action:'WAIT',regime:'unready',reason,waiting:'รอข้อมูลครบที่แท่งปิดถัดไป'});
-    const f=bars.slice(-WINDOW),s=spot.slice(-WINDOW);
+    const f=bars.slice(-WINDOW),s=spot===null?null:spot.slice(-WINDOW);
     if(!seriesOK(f,boundary))return wait('ต้องใช้แท่ง Futures ปิดติดกัน 241 แท่ง');
-    if(!seriesOK(s,boundary))return wait('รอ Spot ปิดตรงนาทีกับ Futures');
+    if(s&&!seriesOK(s,boundary))return wait('รอ Spot ปิดตรงนาทีกับ Futures');
     const rolling=asOf<boundary?live?.minute:null;
     const a=F.extract(f,s,WINDOW-1,rolling,asOf);
     if(!a)return wait('ช่วงราคาและปริมาณไม่พอ');
     let inferred;
-    try{predict??=build(root.BehaviorModel,F);inferred=predict(a.x);}
+    try{
+      const run=s?(predict??=build(root.BehaviorModel,F)):(predictFutures??=build(root.BehaviorModel,F,true));
+      inferred=run(a.x);
+    }
     catch(err){return wait('โมเดลไม่พร้อม · '+err.message);}
     const x=Object.fromEntries(F.names.map((name,i)=>[name,a.x[i]]));
+    if(!s)for(const name of F.names)if(/^(spot|basis)/.test(name))delete x[name];
     const b=f.at(-1),list=patterns(x,b,a.scale,a.high,a.low);
-    const evidence={...inferred,x,live,version:VERSION,asOf,rolling:!!rolling,liquidity:liquidity(f,a.scale),equilibrium:Q.analyze(f,s),high:a.high,low:a.low,scale:a.scale,close:b.c,patterns:list};
+    const evidence={...inferred,x,live,futuresOnly:!s,version:VERSION,asOf,rolling:!!rolling,liquidity:liquidity(f,a.scale),equilibrium:s?Q.analyze(f,s):Q.single(f),high:a.high,low:a.low,scale:a.scale,close:b.c,patterns:list};
     return evaluate(evidence,asOf,history);
   }
   function evaluate(evidence,boundary,history){
@@ -146,7 +154,7 @@
     const aligned=evidence.patterns.find((p,i)=>cases[i].d===d&&p.d===d);
     const stop=aligned?close-d*Math.min(.25*scale,Math.abs(close-aligned.stop)):close-d*.25*scale;
     return {action,direction:reason?null:action,regime:structure(x),
-      setup:source==='equilibrium'?'equilibrium-'+evidence.equilibrium.futures.state:source==='behavior'?(cases.find(p=>p.d===d)?.key||'auction'):'calibrated-10m',stop,
+      setup:source==='equilibrium'?'equilibrium-'+evidence.equilibrium.futures.state:source==='behavior'?(cases.find(p=>p.d===d)?.key||'auction'):'futures-10m',stop,
       evidence,reason:reason||evidence.decision.reason,waiting:reason?'ตรวจใหม่เมื่อได้รับข้อมูลสด':'ยืนยันราคาภายใน 5 วินาที'};
   }
   function recheck(candidate,tick,pressure,auction,fresh){
@@ -157,7 +165,7 @@
     if(!entryOK(view,close,tick.p))return decline('ราคาขยับพ้นจุดเข้าหรือหลุดระดับยกเลิก');
     const invalid=auction.confirm(view,tick,pressure);
     if(invalid)return decline(invalid);
-    if(!fresh||fresh.action==='WAIT')return decline(fresh?.reason||'รอคำนวณข้อมูลล่าสุดครบทั้งสองตลาด');
+    if(!fresh||fresh.action==='WAIT')return decline(fresh?.reason||'รอคำนวณข้อมูล Futures ล่าสุดให้ครบ');
     const update=fresh.view;
     if(!update||fresh.time!==tick.t||fresh.id!==tick.id||update.evidence.close!==tick.p||
        fresh.action!==update.action)return decline('ผลประเมินไม่ตรงกับรายการซื้อขายล่าสุด');

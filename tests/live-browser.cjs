@@ -8,8 +8,11 @@ async function check(type,options,name){
   try{
     const page=await browser.newPage(options);
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    const spotCalls=[];
+    page.on('request',r=>{if(r.url().includes('binance.vision'))spotCalls.push(r.url());});
+    page.on('websocket',s=>{if(s.url().includes('binance.vision'))spotCalls.push(s.url());});
     const boundary=Date.UTC(2025,0,1,1),minute=60000;
-    let peer,spot;
+    let peer;
     const sockets=new Set();
     function raw(i){const t=boundary+(i-241)*minute,p=100+i/100;return [t,p,p+1,p,p+1,10,t+minute-1,10*(p+.5),10,8,8*(p+.5),0];}
     async function send(d){peer.send(JSON.stringify({data:d}));}
@@ -17,10 +20,14 @@ async function check(type,options,name){
     if(!published){
       await page.clock.install({time:new Date(boundary-500)});
       await page.route(/^https:\/\//,route=>route.fulfill({json:route.request().url().includes('openInterest')?{time:boundary-100,openInterest:10}:Array.from({length:240},(_,i)=>raw(i)),headers:{'access-control-allow-origin':'*'}}));
-      await page.routeWebSocket( /^wss:/,s=>{if(s.url().includes('/market/'))peer=s;else if(s.url().includes('data-stream'))spot=s;sockets.add(s);s.onClose(()=>sockets.delete(s));});
+      if(name==='mobile'){
+        await page.route('**/fapi/v1/klines?**',route=>route.fulfill({status:503,headers:{'access-control-allow-origin':'*'}}));
+        await page.route('**/fapi/v1/openInterest?**',route=>route.fulfill({status:503,headers:{'access-control-allow-origin':'*'}}));
+      }
+      await page.routeWebSocket( /^wss:/,s=>{if(s.url().includes('/market/'))peer=s;sockets.add(s);s.onClose(()=>sockets.delete(s));});
     }
     await page.goto(base,{waitUntil:'domcontentloaded'});
-    await page.waitForFunction(()=>window.BTC10?.VERSION==='BTC10-3.5' && document.querySelector('#chart canvas'),{},{timeout:25000});
+    await page.waitForFunction(()=>window.BTC10?.VERSION==='BTC10-3.6' && document.querySelector('#chart canvas'),{},{timeout:25000});
     const box=await page.evaluate(()=>{
       const toolbar=document.querySelector('.dock'),children=[...toolbar.children].map(e=>e.getBoundingClientRect());
       return {page:document.documentElement.scrollWidth,viewport:innerWidth,chart:document.querySelector('#chart').clientWidth,
@@ -36,18 +43,22 @@ async function check(type,options,name){
     await page.locator('#toolbar-more summary').click();
     if(!published){
       await page.waitForFunction(()=>!document.querySelector('#ohlc').textContent.includes('กำลัง'));
-      assert.ok(peer&&spot&&sockets.size===3);
+      if(name==='mobile'){
+        await page.waitForFunction(()=>JSON.parse(localStorage.getItem('btc10:g34:closed:BTCUSDT')||'[]').length===240);
+        await page.waitForFunction(()=>document.querySelector('#now-panel').dataset.oi==='unavailable');
+      }
+      assert.ok(peer&&sockets.size===2);
       await tick(1,boundary-10,103);
       await page.clock.setSystemTime(boundary+30);
       const bar={e:'kline',k:{x:true,t:boundary-minute,o:103,h:104,l:102,c:103,v:10,n:10,V:4,q:1030,i:'1m'}};
       await send(bar);
-      spot.send(JSON.stringify(bar));
+
       await tick(2,boundary+31,103);
       assert.equal(await page.locator('.decision').count(),1);
       assert.equal(await page.locator('#now-action').textContent(),'WAIT');
       const partial={e:'kline',k:{...bar.k,t:boundary,x:false}};
       await page.clock.setSystemTime(boundary+11000);
-      spot.send(JSON.stringify(partial));await send(partial);
+      await send(partial);
       await send({e:'aggTrade',a:3,T:boundary+11000,p:'103',m:false,q:'2'});
       await page.waitForFunction(()=>document.querySelector('#now-detail').textContent.includes('ขึ้น'),null,{timeout:5000});
       assert.ok((await page.locator('#now-reason').textContent()).includes('สะสมแรง'));
@@ -78,7 +89,7 @@ async function check(type,options,name){
           window.BTC10={...BTC10,recheck:c=>({ok:true,view:c.view})};
         },direction);
         const part={e:'kline',k:{...partial.k,t}};
-        spot.send(JSON.stringify(part));await send(part);
+        await send(part);
         await tick(10+2*i,t+15000,103);
         await page.waitForFunction(()=>document.querySelector('#now-label').textContent==='กำลังยืนยัน',null,{timeout:3500});
         await tick(11+2*i,t+15100,103);
@@ -93,12 +104,19 @@ async function check(type,options,name){
       await page.waitForFunction(()=>document.querySelector('#feed').dataset.live==='true' && document.querySelector('#ohlc').textContent.startsWith('O '),{},{timeout:45000});
       console.log(name,'public feed:',await page.locator('#feed').textContent(),'chart:',await page.locator('#chart-status').textContent());
     }
+    const oiUnavailable=await page.locator('#now-panel').getAttribute('data-oi')==='unavailable';
+    const reason=await page.locator('#now-reason').textContent();
+    const historyWaiting=reason.includes('รอประวัติต่อเนื่อง')&&await page.locator('#now-action').textContent()==='WAIT';
+    if(published)console.log(name,'status',reason,'OI unavailable',oiUnavailable);
     await page.screenshot({path:'btc10-'+name+'.png',fullPage:true});
     await page.getByRole('link',{name:'ห้องวิเคราะห์ ↗'}).click();await page.waitForSelector('table');
     // WebKit surfaces a handled cross-origin HTTP failure as a pageerror. Only accept this precise diagnostic after proving the fallback actually painted live Futures candles.
     const expectedNetworkError='fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=1m&limit=720 due to access control checks.';
-    const unexpected=published ? errors.filter(message=>!message.endsWith(expectedNetworkError)) : errors;
-    assert.deepEqual(unexpected,[]);console.log(name,'layout, chart tools, navigation and app assertions passed');
+    const fallbackError='fapi.binance.com/fapi/v1/continuousKlines?pair=BTCUSDT&contractType=PERPETUAL&interval=1m&limit=300 due to access control checks.';
+    const oiError='fapi.binance.com/fapi/v1/openInterest?symbol=BTCUSDT due to access control checks.';
+    const unexpected=published ? errors.filter(message=>!message.endsWith(expectedNetworkError)&&
+      !(message.endsWith(fallbackError)&&historyWaiting)&&!(message.endsWith(oiError)&&oiUnavailable)) : errors;
+    assert.deepEqual(spotCalls,[]);assert.deepEqual(unexpected,[]);console.log(name,'layout, chart tools, navigation and app assertions passed');
   }finally{await browser.close();}
 }
 (async()=>{await check(chromium,{viewport:{width:1440,height:900}},'desktop');await check(process.env.CHROME?chromium:webkit,{...devices['iPhone 13']},'mobile');})().catch(e=>{console.error(e);process.exitCode=1;});

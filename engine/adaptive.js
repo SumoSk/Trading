@@ -24,7 +24,7 @@
  }
   // Direction after the same joint state, independent of the time-to-level label.
   function cohort(pair,t,memory){
-    if(!pair?.key||pair.agreement!=='aligned'||!memory?.training)return null;
+    if(!pair?.key||!['aligned','futures'].includes(pair.agreement)||!memory?.training)return null;
     let next=0,up=0,down=0;
     const rows=[...memory.training.values()].filter(r=>r.key===pair.key&&r.t>=t-7*day&&r.end<t)
       .sort((a,b)=>a.t-b.t);

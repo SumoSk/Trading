@@ -8,7 +8,7 @@ const names=['r1','r3','r5','r15','r60','r240','flow1','flow3','flow5','flow15',
  'upperWick','lowerWick','volumeRatio','spot1','spot5','spotFlow3','basisBP','basisChange',
  'quarterTurn','hourSin','hourCos','tradeRate','pressureShift','highBreak','lowBreak'];
 function extract(f,s,i,rolling=null,asOf=f[i].t+60000){
-  const b=f[i], p=s[i], t=asOf;
+  const b=f[i], p=s?.[i], t=asOf;
   let range=0, recent=0, volume=0, count=0, high=-Infinity, low=Infinity;
   for(let j=i-60;j<i;j++){
     const r=f[j], d=r.h-r.l;
@@ -25,7 +25,7 @@ function extract(f,s,i,rolling=null,asOf=f[i].t+60000){
   }
   const ret=k=>(b.c-f[i-k].c)/scale/Math.sqrt(k);
   const imbalance=flow(f,1), effort=imbalance*b.v*60/volume;
-  const basis=j=>10000*(f[j].c/s[j].c-1);
+  const basis=j=>s?10000*(f[j].c/s[j].c-1):0;
   const angle=2*Math.PI*(t%86400000)/86400000;
   const x=[ret(1),ret(3),ret(5),ret(15),ret(60),ret(240),
     imbalance,flow(f,3),flow(f,5),flow(f,15),
@@ -33,7 +33,7 @@ function extract(f,s,i,rolling=null,asOf=f[i].t+60000){
     ret(1)-(f[i-1].c-f[i-3].c)/(2*scale),recent/5/scale,
     (b.c-low)/(high-low),(high-b.c)/scale,(b.c-low)/scale,
     (b.h-Math.max(b.o,b.c))/scale,(Math.min(b.o,b.c)-b.l)/scale,
-    b.v*60/volume,(p.c-s[i-1].c)/scale,(p.c-s[i-5].c)/scale/Math.sqrt(5),flow(s,3),
+    b.v*60/volume,p?(p.c-s[i-1].c)/scale:0,p?(p.c-s[i-5].c)/scale/Math.sqrt(5):0,s?flow(s,3):0,
     basis(i),basis(i)-basis(i-5),+(t%900000===0),Math.sin(angle),Math.cos(angle),
     b.n*60/count,flow(f,1)-flow(f,3,i-1),(b.h-high)/scale,(low-b.l)/scale];
   if(rolling){

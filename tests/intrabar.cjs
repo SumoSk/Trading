@@ -6,11 +6,11 @@ let found={},mismatch={};
 for(let k=0;k<400;k++){
  let v=95000,basis=(r()-.5)*180,f=[],s=[];
  for(let i=-240;i<=0;i++){
- let o=v,c=v+=(r()-.5)*90,h=Math.max(o,c)+r()*25,l=Math.min(o,c)-r()*25,vol=20+r()*60,buy=vol*(.2+.6*r()),b={t:t+i*60000,o,c,h,l,v:vol,buy,n:Math.round(vol*10),quote:vol*(c+o)/2,_seen:now};
+ let o=v,c=v+=(r()-.5)*90+(k%2?1:-1)*6,h=Math.max(o,c)+r()*25,l=Math.min(o,c)-r()*25,vol=20+r()*60,buy=vol*(.2+.6*r()+(k%2?1:-1)*.12),b={t:t+i*60000,o,c,h,l,v:vol,buy,n:Math.round(vol*10),quote:vol*(c+o)/2,_seen:now};
  f.push(b);s.push({...b,o:o+basis,c:c+basis,h:h+basis,l:l+basis,quote:vol*((c+o)/2+basis)});
  }
- let p=new P(),a=new A(),id=0;
- for(let i=-65;i<=0;i++)p.trade({a:++id,f:id*8,l:id*8+7,T:now+i*1000,p:v,q:1,m:i%2===0});
+ let p=new P(),a=new A(),id=0;const direction=k%2?-1:1,delta=10+r()*135;
+ for(let i=-65;i<=0;i++)p.trade({a:++id,f:id*8,l:id*8+7,T:now+i*1000,p:v+i*direction*delta/60,q:1,m:i%3===0?direction>0:direction<0});
  const side=d=>Array.from({length:20},(_,j)=>[v+d*(j+1)*.1,1]);
  for(let i=-149;i<=0;i++)p.book({T:now+i*100,b:side(-1),a:side(1)});
  let args={now,tick:{p:v,t:now,id},futures:f,spot:s,fbar:f.pop(),sbar:s.pop(),pressure:p,auction:a,memory:new Map()};
@@ -24,13 +24,11 @@ for(let k=0;k<400;k++){
  const expires=tick.t+600000;
  assert.equal(E.settle({direction:d,price:v,expires,result:'pending'},{p:v+1,t:expires,id:10000},{t:expires-10,id:9999}).result,d==='HIGH'?'win':'loss');
  found[d]=true;
- for(let diff of [-5,5,-15,15,-40,40,-100,100]){
- const b=args.sbar,sp=b.c+diff,z2=R.preview(E,{...args,tick,now:tick.t,sbar:{...b,c:sp,l:Math.min(sp,b.l),h:Math.max(sp,b.h),_seen:tick.t,n:b.n+1,v:b.v+.1,quote:b.quote+.1*sp,buy:b.buy+(diff>0?.1:0)}});
- if(z2.action==='WAIT'){
-   assert.equal(E.recheck(c,tick,p,a,z2).ok,false);
-   mismatch[d]=true;break;
- }
- }
+ assert.deepEqual(R.preview(E,{...args,tick,now:tick.t,sbar:null,spot:null}),next);
+ const fresh=R.preview(E,{...args,tick,now:tick.t,fbar:{...args.fbar,_seen:now-6000}});
+ assert.equal(fresh.action,'WAIT');
+ assert.equal(E.recheck(c,tick,p,a,fresh).ok,false);
+ mismatch[d]=true;
  if(mismatch.LOW&&mismatch.HIGH)break;
 }
 assert.deepEqual(found,{LOW:true,HIGH:true});
