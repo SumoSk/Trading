@@ -43,8 +43,8 @@ async function check(type,options,name){
       await send(bar);
       spot.send(JSON.stringify(bar));
       await tick(2,boundary+31,103);
-      await page.waitForFunction(()=>document.querySelector('#evidence').textContent.includes('15 นาที'),null,{timeout:5000});
-      assert.equal(await page.locator('#action').textContent(),'WAIT');
+      assert.equal(await page.locator('.decision').count(),1);
+      assert.equal(await page.locator('#now-action').textContent(),'WAIT');
       const partial={e:'kline',k:{...bar.k,t:boundary,x:false}};
       await page.clock.setSystemTime(boundary+11000);
       spot.send(JSON.stringify(partial));await send(partial);
@@ -52,7 +52,7 @@ async function check(type,options,name){
       await page.waitForFunction(()=>document.querySelector('#now-detail').textContent.includes('ขึ้น'),null,{timeout:5000});
       assert.ok((await page.locator('#now-reason').textContent()).includes('สะสมแรง'));
       assert.equal(await page.locator('#now-action').textContent(),'WAIT');
-      assert.ok(!(await page.locator('#reason').textContent()).includes('56%'));
+      assert.ok(!(await page.locator('#now-reason').textContent()).includes('56%'));
       const state=await page.evaluate(async t=>{
         const j=await openLiveJournal();
         const v={action:'HIGH',reason:'test',setup:'test'};
@@ -68,6 +68,27 @@ async function check(type,options,name){
       assert.deepEqual(state,[false,1,1,1,0]);
       await page.reload();
       await page.waitForFunction(()=>document.querySelector('#stats').textContent.includes('ชนะ 1'));
+      // Supply deterministic eligible signals to exercise WebSocket -> journal -> banner.
+      for(const [i,direction] of ['HIGH','LOW'].entries()){
+        const t=boundary+(3+i)*minute;
+        await page.clock.setSystemTime(t+15000);
+        await page.waitForTimeout(900);
+        await page.evaluate(d=>{
+          Realtime.preview=(engine,args)=>args.tick&&Math.abs(args.now-args.tick.t)<5000?({action:d,view:{action:d,direction:d,reason:'fixture'}}):{action:'WAIT',reason:'no tick'};
+          window.BTC10={...BTC10,recheck:c=>({ok:true,view:c.view})};
+        },direction);
+        const part={e:'kline',k:{...partial.k,t}};
+        spot.send(JSON.stringify(part));await send(part);
+        await tick(10+2*i,t+15000,103);
+        await page.waitForFunction(()=>document.querySelector('#now-label').textContent==='กำลังยืนยัน',null,{timeout:3500});
+        await tick(11+2*i,t+15100,103);
+        await page.waitForFunction(d=>!document.querySelector('#signal-alert').hidden&&document.querySelector('#alert-side').textContent.includes(d),direction,{timeout:4000});
+        await page.locator('#alert-close').click();
+        await page.waitForTimeout(500);
+        assert.ok(await page.locator('#signal-alert').isHidden());
+        const saved=await page.evaluate(async()=>{const j=await openLiveJournal();const s=await j.snapshot();j.close();return s.state.last;});
+        assert.equal(saved.time,t+15100);assert.equal(saved.expires-saved.time,600000);assert.equal(saved.direction,direction);
+      }
     }else{
       await page.waitForFunction(()=>document.querySelector('#feed').dataset.live==='true' && document.querySelector('#ohlc').textContent.startsWith('O '),{},{timeout:45000});
       console.log(name,'public feed:',await page.locator('#feed').textContent(),'chart:',await page.locator('#chart-status').textContent());

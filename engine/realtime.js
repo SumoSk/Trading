@@ -60,7 +60,7 @@
      gaps.push(!last||tick.t-last.t>1500?'รอข้อมูลคำสั่งซื้อขายสด':'กำลังวัดการเปลี่ยนแปลงของคำสั่งซื้อขาย');
    }
    if(gaps.length){const f=live.windows[15]?.flow;reason=(Number.isFinite(f)?'15 วินาทีล่าสุด '+(Math.abs(f)<.02?'แรงซื้อขายใกล้กัน':f>0?'แรงซื้อนำ':'แรงขายนำ')+' · ':'')+gaps.join(' · ');}
-   return {action:gaps.length?'WAIT':v.action,reason,detail:numbers(v.evidence),time:tick.t};
+   return {view:v,action:gaps.length?'WAIT':v.action,reason,detail:numbers(v.evidence),time:tick.t};
  }
  const api={preview,explain,numbers};
  if(typeof module!=='undefined')module.exports=api;else root.Realtime=api;

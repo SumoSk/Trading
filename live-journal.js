@@ -1,7 +1,7 @@
 'use strict';
 window.openLiveJournal = async function() {
   const db=await new Promise((resolve,reject)=>{
-    const open=indexedDB.open('btc10-prospective-g34',1);
+    const open=indexedDB.open('btc10-prospective-g34rt',1);
     open.onupgradeneeded=()=>{
       open.result.createObjectStore('observations',{keyPath:'slot'});
       open.result.createObjectStore('signals',{keyPath:'boundary'});
@@ -52,9 +52,9 @@ window.openLiveJournal = async function() {
   await ready;
   return {
     memory,
-    // Rolling seven-day diagnostic sample. Labels use closed candles, separate
+    // Rolling seven-day diagnostic sample. Labels use aligned live samples, separate
     // from executable signal results, which are always settled using trades.
-    observe(boundary,view,close){
+    observe(boundary,view,close,sampledAt=boundary){
       return new Promise((resolve,reject)=>{
         const tx=db.transaction('observations','readwrite'),store=tx.objectStore('observations');
         const slot=t=>t/60000%10080;
@@ -64,14 +64,14 @@ window.openLiveJournal = async function() {
         const get=store.get(slot(boundary));
         get.onsuccess=()=>{
           if(!get.result||get.result.boundary<boundary)
-            store.put({slot:slot(boundary),boundary,close,proposed:view.action,
+            store.put({slot:slot(boundary),boundary,close,sampledAt,proposed:view.action,
               reason:view.reason,evidence:view.evidence,labels:{}});
         };
         for(const h of spans){
           const t=boundary-h*60000,q=store.get(slot(t));
           q.onsuccess=()=>{
             const row=q.result;
-            if(row?.boundary===t&&row.labels[h]===undefined){row.labels[h]=Math.sign(close-row.close);store.put(row);if(h===10||h===15)complete.push(row);}
+            if(row?.boundary===t&&Math.abs(sampledAt-row.sampledAt-h*60000)<=2000&&row.labels[h]===undefined){row.labels[h]=Math.sign(close-row.close);store.put(row);if(h===10||h===15)complete.push(row);}
           };
         }
         tx.oncomplete=()=>{complete.forEach(remember);resolve(false);};tx.onabort=()=>reject(tx.error||Error('Cannot save observations'));
