@@ -58,18 +58,19 @@
    const v=engine.assess([...a,current],t+60000,null,live,memory,now);
    if(!v.evidence)return wait(v.reason);
    let reason=explain(v);
-   const gaps=[];
+   const gaps=[];let elapsed=null;
    if(!live.windows[60]){
      const first=pressure.trades.values().next().value;
      const seconds=first?Math.min(60,Math.max(0,Math.floor((tick.t-first.first)/1000))):0;
-     gaps.push(seconds<60?'สะสมแรงซื้อขาย '+seconds+'/60 วินาที':'รอรายการซื้อขายต่อเนื่อง ข้อมูลบางช่วงขาด');
+     if(seconds<60)elapsed=seconds;
+     gaps.push(seconds<60?'ต้องเก็บข้อมูลซื้อขายอีกประมาณ '+(60-seconds)+' วินาที':'ข้อมูลซื้อขายขาดช่วง รอข้อมูลต่อเนื่อง 60 วินาที');
    }
    if(!live.book){
      const last=pressure.depth.at(-1);
      gaps.push(!last||tick.t-last.t>1500?'รอข้อมูลคำสั่งซื้อขายสด':'กำลังวัดการเปลี่ยนแปลงของคำสั่งซื้อขาย');
    }
-   if(gaps.length){const f=live.windows[15]?.flow;reason=(Number.isFinite(f)?'15 วินาทีล่าสุด '+(Math.abs(f)<.02?'แรงซื้อขายใกล้กัน':f>0?'แรงซื้อนำ':'แรงขายนำ')+' · ':'')+gaps.join(' · ');}
-   return {view:v,action:gaps.length?'WAIT':v.action,reason,detail:numbers(v.evidence),time:tick.t,id:tick.id};
+   if(gaps.length)reason=elapsed===null?gaps.join(' · '):gaps[0];
+   return {view:v,elapsed,action:gaps.length?'WAIT':v.action,reason,detail:numbers(v.evidence),time:tick.t,id:tick.id};
  }
  const api={preview,explain,numbers,contiguous};
  if(typeof module!=='undefined')module.exports=api;else root.Realtime=api;

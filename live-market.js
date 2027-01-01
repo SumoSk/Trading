@@ -47,14 +47,14 @@
     alertTimer=setTimeout(()=>{$('signal-alert').hidden=true;},12000);
   }
   function panel(action,label,reason,time){
-    set('now-action',action);$('now-action').dataset.side=action;
+    set('now-action',({WAIT:'รอ',HIGH:'ขึ้น',LOW:'ลง'})[action]);
+    $('warmup').hidden=true;set('flow-note','');$('now-action').dataset.side=action;
     set('now-clock',time);set('now-label',label);set('now-reason',reason);
   }
   function accepted(row){
     panel(row.direction,'ออกสัญญาณแล้ว · '+clock(row.time),
       'ราคาเข้า '+price(row.price)+' USDT · วัดผล '+clock(row.expires),'บันทึกแล้ว 1 ครั้งในนาทีนี้');
-    set('now-detail',row.reason||'');
-    if(row.evidence?.forecasts)set('evidence',describe(row.evidence));
+    summary(row.evidence,row.reason);
   }
   function assessNow(now,tick){
     return Realtime.preview(BTC10,{now,tick,futures:finalBars,
@@ -67,8 +67,6 @@
     if(pendingEntry&&now-pendingEntry.boundary>5000){pendingEntry=null;unavailable('ราคายืนยันมาช้า กำลังตรวจใหม่');return;}
     const r=assessNow(now,lastTick);
     $('now-panel').dataset.oi=sources.oiStatus;
-    set('now-detail',(r.detail||'รอข้อมูลครบ')+(sources.oiStatus==='unavailable'?' · Open Interest ไม่พร้อม ใช้ข้อมูลหลักเท่านั้น':''));
-    set('evidence',r.view?.evidence?describe(r.view.evidence):'');
     const slot=minute(now);
     // One training sample per minute, drawn from this same stream only.
     if(r.view?.evidence&&minute(lastTick.t)===slot&&slot>lastSample&&now-slot>=10000&&now-slot<15000){
@@ -77,14 +75,22 @@
     }
     if(latest&&minute(latest.time)===slot){
       pendingEntry=null;
+      summary(latest.evidence,latest.reason);
       panel(latest.direction,'ออกสัญญาณแล้ว · '+clock(latest.time),
         'ราคาเข้า '+price(latest.price)+' USDT · วัดผล '+clock(latest.expires),
         'ตรวจสัญญาณใหม่ใน '+Math.ceil((slot+60000-now)/1000)+' วินาที');
       return;
     }
+    summary(r.view?.evidence,r.reason);
     if(r.action==='WAIT'){
       pendingEntry=null;
-      panel('WAIT','รออะไรอยู่',r.reason,r.time?'ราคาล่าสุด '+clock(r.time):'กำลังรอข้อมูล');
+      const warming=Number.isFinite(r.elapsed);
+      panel('WAIT',warming?'กำลังเก็บข้อมูล · '+r.elapsed+' จาก 60 วินาที':'ยังไม่มีสัญญาณ',r.reason,r.time?'ราคาล่าสุด '+clock(r.time):'กำลังรอข้อมูล');
+      if(warming){
+        $('warmup').value=r.elapsed;$('warmup').hidden=false;
+        const flow=r.view.evidence.live.windows[15]?.flow;
+        set('flow-note',Number.isFinite(flow)?'ช่วง 15 วินาทีที่ผ่านมา '+flowText(flow)+' ยังบอกทิศทาง 10 นาทีไม่ได้':'เมื่อข้อมูลครบ ระบบจะตรวจว่ามีสัญญาณหรือยัง');
+      }
       return;
     }
     if(now<noticeUntil||!lastTick)return;
@@ -94,6 +100,26 @@
     panel('WAIT','กำลังยืนยัน','รอราคาซื้อขายถัดไปเพื่อตรวจแรงอีกครั้ง',clock(lastTick.t));
   }
   const pct=v=>(100*v).toFixed(1)+'%';
+  function flowText(value){
+    return Math.abs(value)<.02?'แรงซื้อและแรงขายใกล้กัน':value>0?'แรงซื้อมากกว่าแรงขาย':'แรงขายมากกว่าแรงซื้อ';
+  }
+  function summary(e,reason){
+    const ready=!!(e?.live?.windows?.[60]&&e.live.book);
+    $('raw-data').hidden=!ready;
+    if(!ready){
+      set('now-detail',e?.live?.windows?.[60]?'กำลังตรวจคำสั่งซื้อขายล่าสุด':'ต้องมีข้อมูลต่อเนื่องครบ 1 นาทีก่อนประเมินทิศทาง');
+      set('evidence','');return;
+    }
+    const ten=e.forecasts[3],score=Math.max(ten.p,1-ten.p);
+    const bias=score<.51?'ขึ้นและลงใกล้เคียงกัน':ten.p>.5?'เอนไปทางขึ้น':'เอนไปทางลง';
+    set('now-detail',[
+      'ตลาดตอนนี้ · '+e.adaptive.regime,
+      'ช่วง 1 นาทีล่าสุด · '+flowText(e.live.windows[60].flow),
+      'มุมมองอีก 10 นาที · '+bias,
+      ...(e.decision.source!=='wait'&&reason&&e.confirmation?['เหตุผลที่ออกสัญญาณ · '+reason]:[])
+    ].join('\n'));
+    set('evidence',describe(e));
+  }
   function describe(e){
     const ten=e.forecasts[3],m=e.live;
     const pair=e.equilibrium,f=pair?.futures,h=pair?.history;
@@ -102,17 +128,17 @@
     const state=b=>b?names[b.state]+(b.side>0?' (ฝั่งบน)':b.side<0?' (ฝั่งล่าง)':''):'ข้อมูลไม่ครบ';
     const timing=(label,r)=>label+' '+pct(r.within10/h.n)+' ภายใน 10 นาที'+(Number.isFinite(r.median)?' · เวลากลาง '+r.median+' นาที':'');
     return [
-      'ปรับตามตลาด '+e.adaptive.regime+' · ตัวประเมินที่มีน้ำหนัก '+Object.values(e.adaptive.experts).filter(r=>r.weight>0).length+' · ผลสดกลุ่มเดียวกัน '+e.adaptive.actual+' รอบ',
-      Realtime.numbers(e),
+      ...(e.adaptive.actual?['ผลสดในตลาดลักษณะนี้ '+e.adaptive.actual+' รอบ']:[]),
+
       ...(e.rolling?['ใช้รายการซื้อขายจริงย้อนหลัง 60 วินาที · คะแนนระหว่างแท่งยังไม่ผ่านการสอบเทียบผลสด']:[]),
-      ...(e.adaptive.phase?['ผลจริงช่วงวินาทีเดียวกันในตลาดแบบนี้ ชนะ '+e.adaptive.phase.wins+' จาก '+e.adaptive.phase.n+' รอบที่ไม่ซ้อนกัน']:[]),
+      ...(e.adaptive.phase?.n?['ผลจริงช่วงวินาทีเดียวกันในตลาดแบบนี้ ชนะ '+e.adaptive.phase.wins+' จาก '+e.adaptive.phase.n+' รอบที่ไม่ซ้อนกัน']:[]),
       'คะแนนขึ้นจากโมเดล Futures ระหว่างแท่ง · '+e.forecasts.map(r=>r.h+' นาที '+pct(r.p)).join(' / '),
       'อดีตใกล้เคียง '+e.neighbors+' รอบที่ 10 นาที · ขึ้น '+ten.up+' ลง '+ten.down+' เสมอ '+(e.neighbors-ten.up-ten.down),
       'สมดุล · Futures '+state(f),
       ...(f?['ฐานอ้างอิง '+price(f.anchor)+' USDT · ระยะจากฐาน '+f.z.toFixed(2)+' เท่าของความกว้างกรอบด้านเดียว'+(f.age?' · เริ่มหลุดกรอบมา '+f.age+' นาที':'')]:[]),
       ...(f?.now?['แรงสุทธิตามฝั่งที่หลุดกรอบ '+f.before.work.toFixed(2)+' → '+f.now.work.toFixed(2)+' เท่าของปริมาณเฉลี่ยต่อนาที']:[]),
       ...(h&&h.n>=200?['เหตุการณ์เดิม '+h.n+' รอบ · '+timing('กลับถึงกรอบก่อน',h.back)+' / '+timing('ยืนพ้นกรอบก่อน',h.hold)]:[]),
-      ...(e.cohort?['สมดุลแบบเดียวกันที่ครบผลสด ขึ้น '+e.cohort.up+' ลง '+e.cohort.down+' รอบ']:[]),
+      ...(e.cohort?.up+e.cohort?.down>0?['สมดุลแบบเดียวกันที่ครบผลสด ขึ้น '+e.cohort.up+' ลง '+e.cohort.down+' รอบ']:[]),
       'พื้นที่ด้านบน '+e.decision.room.up.toFixed(2)+' / ด้านล่าง '+e.decision.room.down.toFixed(2)+' เท่าของช่วงปกติ (สูงสุด 3)',
       ...e.decision.cases.map(r=>r.key+' · โอกาสขึ้นย้อนหลัง '+r.curve.map(v=>v.h+' นาที '+pct(v.p)).join(' / ')+(r.expired?' · ไม่ใช้ระบุทิศทาง':'')),
       'รูปแบบ '+(e.patterns.map(p=>p.setup).join(', ')||'ยังไม่ยืนยัน')+' · แรงสุทธิ Futures '+pct(e.x.flow3)+' (3 นาที)',
@@ -121,13 +147,13 @@
       'แรงคาดการณ์สูงสุดตามทิศ 10 นาทีที่ '+e.context.curve.peakMinute+' นาที · รอบสดคล้ายกันที่ครบผล '+(e.similar?.count??0),
       'ระดับที่ทดสอบซ้ำด้านล่าง '+price(e.liquidity.below?.price)+' / ด้านบน '+price(e.liquidity.above?.price),
       'สมุดคำสั่ง '+(m.book?'ส่วนต่าง '+m.book.spread.toFixed(2)+' bp · สมดุล '+pct(m.book.imbalance):'รอข้อมูล')+' · OI 5 นาที '+(m.oi===null?'—':m.oi.toFixed(2)+'%')+' · บังคับปิดที่พบ '+m.liqCount+' ครั้ง'
-    ].join('\n');
+    ].join('\n\n');
   }
   $('evidence').style.whiteSpace='pre-line';
   $('evidence').style.overflowWrap='anywhere';
   function unavailable(msg){
-    pendingEntry=null;panel('WAIT','รออะไรอยู่',msg,'กำลังรอข้อมูล');
-    set('now-detail','—');set('evidence','');
+    pendingEntry=null;panel('WAIT','ยังไม่มีสัญญาณ',msg,'กำลังรอข้อมูล');
+    $('raw-data').hidden=true;set('now-detail',msg);set('evidence','');
   }
   function feed(msg,live=false){set('feed',msg);$('feed').dataset.live=String(live);}
   function failJournal(){storageError=true;set('storage','บันทึกผลบนอุปกรณ์นี้ไม่ได้ · พักการออกสัญญาณ');unavailable('สมุดบันทึกไม่พร้อม');}

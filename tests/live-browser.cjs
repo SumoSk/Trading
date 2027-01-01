@@ -55,14 +55,18 @@ async function check(type,options,name){
 
       await tick(2,boundary+31,103);
       assert.equal(await page.locator('.decision').count(),1);
-      assert.equal(await page.locator('#now-action').textContent(),'WAIT');
+      assert.equal(await page.locator('#now-action').textContent(),'รอ');
       const partial={e:'kline',k:{...bar.k,t:boundary,x:false}};
       await page.clock.setSystemTime(boundary+11000);
       await send(partial);
       await send({e:'aggTrade',a:3,T:boundary+11000,p:'103',m:false,q:'2'});
-      await page.waitForFunction(()=>document.querySelector('#now-detail').textContent.includes('ขึ้น'),null,{timeout:5000});
-      assert.ok((await page.locator('#now-reason').textContent()).includes('สะสมแรง'));
-      assert.equal(await page.locator('#now-action').textContent(),'WAIT');
+      await page.waitForFunction(()=>!document.querySelector('#warmup').hidden,null,{timeout:5000});
+      assert.ok((await page.locator('#now-reason').textContent()).includes('อีกประมาณ'));
+      assert.equal(await page.locator('#now-action').textContent(),'รอ');
+      await page.locator('#now-details > summary').click();
+      assert.ok(await page.locator('#raw-data').isHidden());
+      assert.ok(!(await page.locator('#now-panel').innerText()).includes('56%'));
+      await page.locator('#now-details > summary').click();
       assert.ok(!(await page.locator('#now-reason').textContent()).includes('56%'));
       const state=await page.evaluate(async t=>{
         const j=await openLiveJournal();
@@ -106,7 +110,7 @@ async function check(type,options,name){
     }
     const oiUnavailable=await page.locator('#now-panel').getAttribute('data-oi')==='unavailable';
     const reason=await page.locator('#now-reason').textContent();
-    const historyWaiting=reason.includes('รอประวัติต่อเนื่อง')&&await page.locator('#now-action').textContent()==='WAIT';
+    const historyWaiting=reason.includes('รอประวัติต่อเนื่อง')&&await page.locator('#now-action').textContent()==='รอ';
     if(published)console.log(name,'status',reason,'OI unavailable',oiUnavailable);
     await page.screenshot({path:'btc10-'+name+'.png',fullPage:true});
     await page.getByRole('link',{name:'ห้องวิเคราะห์ ↗'}).click();await page.waitForSelector('table');
