@@ -39,7 +39,7 @@ function compare(context,history,boundary){
   if(!context.vector||!history)return null;
   const matches=[];
   for(const row of history.values()){
-    if(row.t+15*60000>=boundary||row.t<boundary-7*86400000||row.v.length!==context.vector.length)continue;
+    if((row.end??row.t+15*60000)>=boundary||row.t<boundary-7*86400000||row.v.length!==context.vector.length)continue;
     let dist=0;
     for(let i=0;i<row.v.length;i++)dist+=(context.vector[i]-row.v[i])**2;
     if(dist/context.vector.length<=.8)matches.push({row,dist});

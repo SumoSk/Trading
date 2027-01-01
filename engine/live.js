@@ -9,7 +9,7 @@
   if(node)require('./equilibrium-history');
   const Q=node?require('./equilibrium'):root.Equilibrium;
   const A=node?require('./adaptive'):root.Adaptive;
-  const VERSION='BTC10-3.4',MINUTE=60000,HORIZON=600000,WINDOW=F.window;
+  const VERSION='BTC10-3.5',MINUTE=60000,HORIZON=600000,WINDOW=F.window;
   let predict;
   function valid(b){
     return b&&Number.isSafeInteger(b.t)&&b.t%MINUTE===0&&
@@ -123,20 +123,22 @@
     const f=bars.slice(-WINDOW),s=spot.slice(-WINDOW);
     if(!seriesOK(f,boundary))return wait('ต้องใช้แท่ง Futures ปิดติดกัน 241 แท่ง');
     if(!seriesOK(s,boundary))return wait('รอ Spot ปิดตรงนาทีกับ Futures');
-    const a=F.extract(f,s,WINDOW-1);
+    const rolling=asOf<boundary?live?.minute:null;
+    const a=F.extract(f,s,WINDOW-1,rolling,asOf);
     if(!a)return wait('ช่วงราคาและปริมาณไม่พอ');
     let inferred;
     try{predict??=build(root.BehaviorModel,F);inferred=predict(a.x);}
     catch(err){return wait('โมเดลไม่พร้อม · '+err.message);}
     const x=Object.fromEntries(F.names.map((name,i)=>[name,a.x[i]]));
     const b=f.at(-1),list=patterns(x,b,a.scale,a.high,a.low);
-    const evidence={...inferred,x,live,liquidity:liquidity(f,a.scale),equilibrium:Q.analyze(f,s),high:a.high,low:a.low,scale:a.scale,close:b.c,patterns:list};
+    const evidence={...inferred,x,live,version:VERSION,asOf,rolling:!!rolling,liquidity:liquidity(f,a.scale),equilibrium:Q.analyze(f,s),high:a.high,low:a.low,scale:a.scale,close:b.c,patterns:list};
     return evaluate(evidence,asOf,history);
   }
   function evaluate(evidence,boundary,history){
     const {x,close,scale}=evidence;
     evidence.context=C.analyze(evidence);
     evidence.similar=C.compare(evidence.context,history,boundary);
+    evidence.cohort=A.cohort(evidence.equilibrium,boundary,history);
     evidence.decision=D.decide(evidence);
     evidence.adaptive=A.evaluate(evidence,structure(x),boundary,history);
     const reason=gate(evidence)||evidence.adaptive.reason,{d,source,cases}=evidence.decision;
@@ -145,9 +147,9 @@
     const stop=aligned?close-d*Math.min(.25*scale,Math.abs(close-aligned.stop)):close-d*.25*scale;
     return {action,direction:reason?null:action,regime:structure(x),
       setup:source==='equilibrium'?'equilibrium-'+evidence.equilibrium.futures.state:source==='behavior'?(cases.find(p=>p.d===d)?.key||'auction'):'calibrated-10m',stop,
-      evidence,reason:reason||evidence.decision.reason,waiting:reason?'ตรวจใหม่เมื่อแท่งถัดไปปิด':'ยืนยันราคาภายใน 5 วินาที'};
+      evidence,reason:reason||evidence.decision.reason,waiting:reason?'ตรวจใหม่เมื่อได้รับข้อมูลสด':'ยืนยันราคาภายใน 5 วินาที'};
   }
-  function recheck(candidate,tick,pressure,auction,history){
+  function recheck(candidate,tick,pressure,auction,fresh){
     const {view,boundary,close}=candidate;
     const decline=reason=>({ok:false,reason});
     if(tick.t<boundary||tick.t>boundary+5000||pressure.lastTrade?.id!==tick.id||
@@ -155,14 +157,17 @@
     if(!entryOK(view,close,tick.p))return decline('ราคาขยับพ้นจุดเข้าหรือหลุดระดับยกเลิก');
     const invalid=auction.confirm(view,tick,pressure);
     if(invalid)return decline(invalid);
-    const live={...pressure.snapshot(tick.t+1),auction:auction.at(tick.t+1)};
-    const update=evaluate({...view.evidence,close:tick.p,live},boundary,history);
+    if(!fresh||fresh.action==='WAIT')return decline(fresh?.reason||'รอคำนวณข้อมูลล่าสุดครบทั้งสองตลาด');
+    const update=fresh.view;
+    if(!update||fresh.time!==tick.t||fresh.id!==tick.id||update.evidence.close!==tick.p||
+       fresh.action!==update.action)return decline('ผลประเมินไม่ตรงกับรายการซื้อขายล่าสุด');
+    const live=update.evidence.live;
     if(update.action==='WAIT')return decline(update.reason);
     if(update.action!==view.action||update.evidence.decision.source!==view.evidence.decision.source)
       return decline('ทิศทางหรือหลักฐานเปลี่ยนระหว่างรอยืนยัน');
     const e=update.evidence;
     const confirmation={adaptive:e.adaptive,equilibrium:e.equilibrium,time:tick.t,price:tick.p,decision:e.decision,live,context:e.context};
-    return {ok:true,view:{...view,evidence:{...view.evidence,confirmation}}};
+    return {ok:true,view:{...update,evidence:{...e,confirmation}}};
   }
   function entryOK(view,close,price){
     const d=view.action==='HIGH'?1:view.action==='LOW'?-1:0;

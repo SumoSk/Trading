@@ -61,7 +61,7 @@ window.behaviorFeeds=function(onSpot){
     const k=d.k,b={t:+k.t,o:+k.o,h:+k.h,l:+k.l,c:+k.c,v:+k.v,n:+k.n,buy:+k.V,quote:+k.q};
     if(!BTC10.valid(b))return;
     if(k.x)join([b]);
-    else if(!openSpot||openSpot.t<=b.t)openSpot={...b,_seen:Date.now()};
+    else if(!openSpot||openSpot.t<b.t||openSpot.t===b.t&&(+d.E||Date.now())>=openSpot._seen)openSpot={...b,_seen:+d.E||Date.now()};
   });
   void poll();const timer=setInterval(poll,30000);
   return {pressure,spot,get openSpot(){return openSpot;},close(){

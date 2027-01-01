@@ -34,7 +34,8 @@ for(const d of [1,-1]){
    const time=t+i*1000,id=60+i;
    pressure.trade({T:time,a:id,m:i?d>0:d<0,q:i?100:1,p:100});
    pressure.book({T:time,b:side(-1),a:side(1)});
-   const result=E.recheck(candidate,{id,t:time,p:100},pressure,auction);
+   const view=E.evaluate({...high,live:pressure.snapshot(time+1)},time);
+   const result=E.recheck(candidate,{id,t:time,p:100},pressure,auction,{view,id,time,action:view.action,reason:view.reason});
    if(!i)assert.ok(result.ok,result.reason);
    if(i===3){assert.equal(result.ok,false);assert.match(result.reason,/แรงซื้อขาย/);}
  }

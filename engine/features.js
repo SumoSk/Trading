@@ -1,14 +1,14 @@
 'use strict';
 // Identical feature extraction in archive replay and live inference.
-// i is the last CLOSED UTC minute. Never use any bar after i.
+// Archive uses UTC closes. Live inference supplies the observed trailing minute.
 (function(root){
 const horizons=[1,3,5,10,15];
 const names=['r1','r3','r5','r15','r60','r240','flow1','flow3','flow5','flow15',
  'effort','impact','absorption','acceleration','volRatio','rangeLocation','upperGap','lowerGap',
  'upperWick','lowerWick','volumeRatio','spot1','spot5','spotFlow3','basisBP','basisChange',
  'quarterTurn','hourSin','hourCos','tradeRate','pressureShift','highBreak','lowBreak'];
-function extract(f,s,i){
-  const b=f[i], p=s[i], t=b.t+60000;
+function extract(f,s,i,rolling=null,asOf=f[i].t+60000){
+  const b=f[i], p=s[i], t=asOf;
   let range=0, recent=0, volume=0, count=0, high=-Infinity, low=Infinity;
   for(let j=i-60;j<i;j++){
     const r=f[j], d=r.h-r.l;
@@ -36,6 +36,15 @@ function extract(f,s,i){
     b.v*60/volume,(p.c-s[i-1].c)/scale,(p.c-s[i-5].c)/scale/Math.sqrt(5),flow(s,3),
     basis(i),basis(i)-basis(i-5),+(t%900000===0),Math.sin(angle),Math.cos(angle),
     b.n*60/count,flow(f,1)-flow(f,3,i-1),(b.h-high)/scale,(low-b.l)/scale];
+  if(rolling){
+    // Use executions rather than extrapolating a partly formed UTC candle.
+    const r=rolling,one=(b.c-r.prior)/scale,flow60=2*r.buy/r.v-1,work=flow60*r.v*60/volume;
+    x[0]=one;x[6]=flow60;x[10]=work;x[11]=one/(.25+Math.abs(work));
+    x[12]=work/(.25+Math.abs(one));x[13]+=one-ret(1);
+    x[18]=(r.h-Math.max(r.o,b.c))/scale;x[19]=(Math.min(r.o,b.c)-r.l)/scale;
+    x[20]=r.v*60/volume;x[26]=+(Math.floor(t/60000)%15===0);
+    x[29]=r.n===null?1:r.n*60/count;x[30]=flow60-flow(f,3,i-1);
+  }
   return x.every(Number.isFinite)?{x,scale,high,low}:null;
 }
 const spec={extract,names,horizons,window:241};

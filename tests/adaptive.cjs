@@ -17,3 +17,13 @@ assert.equal(run().actual,22);assert.ok(run().reason);
 assert.equal(A.sample({evidence:{...e,adaptive:run()},labels:{10:0}}),null);
 assert.equal(A.sample({evidence:{...e,adaptive:run()},labels:{10:1}}).y,1);
 console.log('Adaptive cold start, overlap, time, regimes and feedback passed');
+const mem={training:new Map(),feedback:[]};
+for(let i=1;i<=21;i++)mem.feedback.push({t:t-i*1200000,end:t-i*1200000+600000,
+ d:1,version:'new',source:'model',win:false,regime:'range'});
+mem.feedback.reverse();
+const decisionAt=(ms,version)=>A.evaluate({...e,version},'range',ms,mem);
+assert.match(decisionAt(t,'new').reason,/0–19/);
+assert.equal(decisionAt(t+25000,'new').phase.n,0);
+assert.equal(decisionAt(t,'old').actual,0);
+for(let i=0;i<205;i++)mem.training.set(i,{t:t-i*900000,end:t-i*900000+600000,key:'a',y:1});
+assert.deepEqual(A.cohort({key:'a',agreement:'aligned'},t,mem),{up:204,down:0});

@@ -3,7 +3,7 @@
  const pct=x=>(x*100).toFixed(1)+'%';
  function numbers(e){
    const p=e.forecasts[3].p;
-   return 'อีก 10 นาที · ขึ้น '+pct(p)+' · ลง '+pct(1-p)+' (ไม่นับเสมอ) · เกณฑ์โมเดลหลัก 56% ต่อฝั่ง';
+   return 'อีก 10 นาที · คะแนนขึ้น '+pct(p)+' · ลง '+pct(1-p)+' (ไม่นับเสมอ) · เกณฑ์โมเดลหลัก 56% ต่อฝั่ง';
  }
  function explain(v){
    const e=v?.evidence;
@@ -42,8 +42,8 @@
    const a=futures.filter(r=>r.t<t),b=spot.filter(r=>r.t<t);
    const n=engine.WINDOW-1;
    if(a.length<n||b.length<n)return wait('กำลังโหลดประวัติ · Futures '+Math.min(a.length,n)+'/'+n+' · Spot '+Math.min(b.length,n)+'/'+n+' แท่ง');
-   if(!fbar||fbar.t!==t||tick.t<t||now-fbar._seen>5000)return wait('รอราคาและปริมาณซื้อขาย Futures ของนาทีนี้');
-   if(!sbar||sbar.t!==t||now-sbar._seen>5000)return wait('รอราคา Spot ของนาทีนี้เพื่อเทียบกับ Futures');
+   if(!fbar||fbar.t!==t||tick.t<t||!Number.isFinite(fbar._seen)||Math.abs(now-fbar._seen)>5000)return wait('รอราคาและปริมาณซื้อขาย Futures ของนาทีนี้');
+   if(!sbar||sbar.t!==t||!Number.isFinite(sbar._seen)||Math.abs(now-sbar._seen)>5000)return wait('รอราคา Spot ของนาทีนี้เพื่อเทียบกับ Futures');
    // Never mutate closed history or pass an artificial future timestamp to learning.
    const current={...fbar,c:tick.p,h:Math.max(fbar.h,tick.p),l:Math.min(fbar.l,tick.p)};
    const v=engine.assess([...a,current],t+60000,[...b,sbar],live,memory,now);
@@ -60,7 +60,7 @@
      gaps.push(!last||tick.t-last.t>1500?'รอข้อมูลคำสั่งซื้อขายสด':'กำลังวัดการเปลี่ยนแปลงของคำสั่งซื้อขาย');
    }
    if(gaps.length){const f=live.windows[15]?.flow;reason=(Number.isFinite(f)?'15 วินาทีล่าสุด '+(Math.abs(f)<.02?'แรงซื้อขายใกล้กัน':f>0?'แรงซื้อนำ':'แรงขายนำ')+' · ':'')+gaps.join(' · ');}
-   return {view:v,action:gaps.length?'WAIT':v.action,reason,detail:numbers(v.evidence),time:tick.t};
+   return {view:v,action:gaps.length?'WAIT':v.action,reason,detail:numbers(v.evidence),time:tick.t,id:tick.id};
  }
  const api={preview,explain,numbers};
  if(typeof module!=='undefined')module.exports=api;else root.Realtime=api;

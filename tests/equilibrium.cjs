@@ -51,5 +51,26 @@ for(const d of [-1,1]){
  const decision=D.decide(e);
  assert.equal(decision.d,0);assert.equal(decision.eq.veto,-d);
  assert.match(decision.reason,/ยืนฐานใหม่/);
- assert.equal(Qlive.VERSION,'BTC10-3.4');
+ assert.equal(Qlive.VERSION,'BTC10-3.5');
 }
+// Use real archive priors. Pullback above/below a migrated plateau with
+// an opposing reversal differs from a continuation or a return to the old base.
+for(const side of [-1,1]){
+ const d=-side;
+ const rows=[...base,...[2,2,2,2,1.7].map((x,i)=>bar(60+i,100+side*x,.2*side))];
+ const equilibrium=Q.analyze(rows,rows);
+ assert.equal(equilibrium.futures.state,'shift');
+ const e={equilibrium,close:rows.at(-1).c,context:{vector:[1],reversal:d,persistent:0},
+   live:{windows:{15:{move:d,flow:.3*d},30:{move:d}},book:{imbalance:0}},x:{spot1:d,spotFlow3:d},
+   distance:2,patterns:[],scale:1,liquidity:{volumeNodes:[]},
+   forecasts:[1,3,5,10,15].map(h=>({h,p:.5+.03*d,up:d>0?48:16,down:d>0?16:48}))};
+ const result=D.decide(e);
+ assert.equal(result.source,'equilibrium',result.reason);assert.equal(result.d,d);
+ assert.equal(result.eq.kind,'pullback');
+ assert.equal(D.decide({...e,context:{...e.context,reversal:0}}).d,0);
+ const back=[...base,...[2,1.5,1].map((x,i)=>bar(60+i,100+side*x,[.6,-.3,-.4][i]*side))];
+ const returning={...e,equilibrium:Q.analyze(back,back),close:back.at(-1).c};
+ assert.equal(D.decide(returning).d,0);
+ assert.equal(D.decide({...returning,cohort:{up:d>0?150:60,down:d>0?60:150}}).d,d);
+}
+console.log('Real joint-state priors and prospective return evidence passed');

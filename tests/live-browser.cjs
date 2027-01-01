@@ -20,7 +20,7 @@ async function check(type,options,name){
       await page.routeWebSocket( /^wss:/,s=>{if(s.url().includes('/market/'))peer=s;else if(s.url().includes('data-stream'))spot=s;sockets.add(s);s.onClose(()=>sockets.delete(s));});
     }
     await page.goto(base,{waitUntil:'domcontentloaded'});
-    await page.waitForFunction(()=>window.BTC10?.VERSION==='BTC10-3.4' && document.querySelector('#chart canvas'),{},{timeout:25000});
+    await page.waitForFunction(()=>window.BTC10?.VERSION==='BTC10-3.5' && document.querySelector('#chart canvas'),{},{timeout:25000});
     const box=await page.evaluate(()=>{
       const toolbar=document.querySelector('.dock'),children=[...toolbar.children].map(e=>e.getBoundingClientRect());
       return {page:document.documentElement.scrollWidth,viewport:innerWidth,chart:document.querySelector('#chart').clientWidth,
@@ -63,9 +63,9 @@ async function check(type,options,name){
         await j.resolve(rows[0],{result:'win',exit:101});
         await j.resolve(rows[1],{result:'loss',exit:99});
         const {state}=await j.snapshot();j.close();
-        return [duplicate,state.win,state.loss,state.groups.overlap.loss,state.pending.length];
+        return [duplicate,state.win,state.loss,state.groups.overlap.loss,state.pending.length,state.versions[BTC10.VERSION].win,state.versions[BTC10.VERSION].loss];
       },boundary);
-      assert.deepEqual(state,[false,1,1,1,0]);
+      assert.deepEqual(state,[false,1,1,1,0,1,1]);
       await page.reload();
       await page.waitForFunction(()=>document.querySelector('#stats').textContent.includes('ชนะ 1'));
       // Supply deterministic eligible signals to exercise WebSocket -> journal -> banner.

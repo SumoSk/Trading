@@ -14,11 +14,12 @@ class Pressure {
     this.lastTrade={t,id};
     const sec=Math.floor(t/1000);
     const r=this.trades.get(sec)||{first:t,last:t,o:p,c:p,count:0,net:0,total:0,ticks:[]};
-    // Keep individual executions only for exact clipping of short windows.
-    r.ticks.push(t,p,q,d.m?-1:1);
-    if(!this.trades.has(sec)){
-      for(let k=sec-66;k<=sec-61;k++){const past=this.trades.get(k);if(past&&k%60>5)past.ticks=null;}
-    }
+    // Intrabar snapshots can cut through ANY second, even 15 minutes ago.
+    const fills=Number.isSafeInteger(+d.f)&&Number.isSafeInteger(+d.l)&&+d.l>=+d.f?+d.l-+d.f+1:0;
+    r.ticks.push(t,p,q,d.m?-1:1,fills);
+    r.v=(r.v||0)+q;r.buy=(r.buy||0)+(d.m?0:q);
+    r.fills=(r.fills||0)+fills;r.unknown=!!r.unknown||!fills;
+    r.h=Math.max(r.h??p,p);r.l=Math.min(r.l??p,p);
     r.last=t;r.c=p;r.count++;r.total+=p*q;r.net+=(d.m?-1:1)*p*q;
     this.trades.set(sec,r);
     for(const key of this.trades.keys()){if(key>=sec-901)break;this.trades.delete(key);}
@@ -70,6 +71,26 @@ class Pressure {
       this.liq=this.liq.filter(r=>r.t>=t-900000).slice(-1000);
     }
   }
+  minute(t){
+    const start=t-60000;
+    let v=0,buy=0,n=0,h=-Infinity,l=Infinity,o,prior,unknown=false,first,last;
+    for(let k=Math.floor(start/1000)-5;k<=Math.floor(t/1000);k++){
+      const r=this.trades.get(k);if(!r)continue;
+      if(r.last<start){prior=r.c;continue;}
+      if(r.first>=t)break;
+      if(r.first>=start&&r.last<t){
+        o??=r.o;first??=r.first;last=r.last;h=Math.max(h,r.h);l=Math.min(l,r.l);
+        v+=r.v;buy+=r.buy;n+=r.fills;unknown||=r.unknown;
+      }else for(let i=0;i<r.ticks.length;i+=5){
+        const [time,p,q,sign,fills]=r.ticks.slice(i,i+5);
+        if(time<start){prior=p;continue;}
+        if(time>=t)break;
+        o??=p;first??=time;last=time;h=Math.max(h,p);l=Math.min(l,p);
+        v+=q;if(sign>0)buy+=q;n+=fills;unknown||=!fills;
+      }
+    }
+    return v&&first<=start+2000&&last>=t-2000?{v,buy,n:unknown?null:n,h,l,o,prior:prior??o}:null;
+  }
   snapshot(t){
     // [start,end) for each cohort. The return starts at the previous close,
     // so a jump at the seam belongs entirely to the newer cohort.
@@ -93,7 +114,7 @@ class Pressure {
         if(r.last<start){prior={time:r.last,price:r.c};continue;}
         if(r.first>=end)break;
         if(r.ticks&&(sec===15||r.first<start||r.last>=end)){
-          for(let i=0;i<r.ticks.length;i+=4)include(r.ticks[i],r.ticks[i+1],r.ticks[i+2],r.ticks[i+3]);
+          for(let i=0;i<r.ticks.length;i+=5)include(r.ticks[i],r.ticks[i+1],r.ticks[i+2],r.ticks[i+3]);
         }else if(r.first>=start&&r.last<end){
           if(last&&r.first-last.time>5000)gap=true;
           first??={time:r.first,price:r.o};last={time:r.last,price:r.c};
@@ -131,7 +152,7 @@ class Pressure {
     const now=this.oi.filter(r=>r.t<t).at(-1),before=this.oi.filter(r=>r.t<=t-300000).at(-1);
     const oi=now&&before&&t-now.t<90000&&t-before.t<390000?100*(now.v/before.v-1):null;
     const liquidations=this.liq.filter(r=>r.t<t&&r.t>=t-300000);
-    return {windows,segments,book,oi,liqNet:liquidations.reduce((a,r)=>a+r.value,0),liqCount:liquidations.length};
+    return {windows,segments,book,oi,minute:windows[60]?this.minute(t):null,liqNet:liquidations.reduce((a,r)=>a+r.value,0),liqCount:liquidations.length};
   }
 }
 if(typeof module!=='undefined')module.exports=Pressure;else root.Pressure=Pressure;

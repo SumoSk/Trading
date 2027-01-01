@@ -1,4 +1,4 @@
-# BTC10 Gen 3.4
+# BTC10 Gen 3.5
 
 This is an experimental BTCUSDT USD-M direction engine. Chart timeframe never changes the prediction clock. No orders are submitted. The ARIS markdown and accuracy-review notes describe retired versions. Git history retains their implementations.
 
@@ -11,13 +11,16 @@ This is an experimental BTCUSDT USD-M direction engine. Chart timeframe never ch
 5. Compare compact live vectors with local fully labelled rows from the preceding seven days. Choose up to 100 nearby examples at least 15 minutes apart. Strong opposite skew with at least 60 observations can veto a candidate. This heuristic does not recalibrate probability. Local history can differ across devices.
 6. On the next continuous aggregate trade within five seconds, recompute pressure including the entry tick, liquidity, history matches, auction and all live filters. Reject if direction or decision path changes. Each version keeps a separate journal. Settle each accepted signal at the first contiguous aggregate trade crossing entry time plus 600 seconds. Missing data is never recorded as a loss. Entries can overlap. The observation ring stores proposed decisions, including WAIT, and future candle labels separately from actual trade outcomes. Closing the page stops sampling.
 
+## Intrabar inputs
+Keep exact per-execution boundaries for all six windows. The trailing 60 seconds of aggregate trades supply direction, effort, volume, range wicks and raw fill activity (neutral activity if constituent trade IDs are absent). Time features follow the current observation. Longer features, Spot and equilibrium still use UTC bars including the active bar. The original CatBoost weights remain frozen. These inputs need prospective validation. The confirmation path recomputes the full preview on the next tick including both markets and records that preview only.
+
 ## Dynamic equilibrium
 
 Find the first unresolved 1.25-band excursion within the last 15 closed candles in each market. Freeze the preceding 30-minute VWAP and a width equal to the larger of volume-weighted closing-price deviation and 0.75 average candle range. Track normalized signed aggressive volume and price response over three earlier and two later minutes. A high cost with little movement does not by itself imply reversal.
 
 The reference archive uses January 2023–November 2026 data. Within each state, side, alignment and age group, space observations at least 15 minutes apart. Count which event happens first within 15 minutes, either crossing back within 0.45 widths or closing at least one width outside for three consecutive minutes. Report each frequency by minute ten over all observations and conditional median delay among first events by minute fifteen. Separately measure the sign of ten-minute open-to-open returns. Level persistence and price direction are different outcomes.
 
-Confirmed loss of support can veto continuation. A sustained joint migration with matching live pressure can veto fading the move. A separate directional candidate requires aligned markets, at least 200 cases, historical direction excluding 50% by the Wilson rule, at least 40% reaching the corresponding state first within ten minutes, conditional median at most ten minutes, adequate room, live book, flow, spot and neighbour confirmation. No current archive group clears every historical condition, so this release uses equilibrium for vetoes and diagnostics. Do not treat archive summaries as performance of the combined system.
+Confirmed loss of support can veto continuation. A sustained joint migration with matching live pressure can veto fading the move. A separate directional candidate requires aligned markets, at least 200 cases, historical direction excluding 50% by the Wilson rule, at least 40% reaching the corresponding state first within ten minutes, conditional median at most ten minutes, adequate room, live book, flow, spot and neighbour confirmation. Do not assume that a held level implies continuation. The 3.5 pullback path requires both markets still in shift and at least 0.25 widths off their peaks, a fresh absorption reversal, opposite 15s flow and 15s/30s movement. It uses hold timing but requires the opposite ten-minute direction. These are experimental selection rules, not measured conditional performance. If archive direction is inconclusive, require a same-state live Wilson direction from at least 200 matured outcomes spaced 15 minutes apart. Conflicting significant directions block the proposal. At cold start or for rare groups this path may stay inactive. Do not treat archive summaries as performance of the combined system.
 
 ## Reproduction
 
@@ -42,8 +45,8 @@ node tests/behavior.cjs
 
 Training covers 2023–25. Calibration uses January–March 2026. A 15-minute purge separates partitions. The April–November evaluation informed removal of the mandatory candle-pattern gate. December is a separate historical check on the previous 3.1 candle candidates only. Entry and exit proxies are minute opens. Overlapping observations are dependent. The final live auction, pressure, book, OI, memory, slippage and tick gates cannot be reconstructed from these candles. No reported archive metric represents the complete live system.
 
-## Adaptive filter in 3.4
+## Adaptive filter in 3.5
 
 Rebuild local expert weights from a rolling seven days of observations with a valid live vector. Each prediction uses only already completed ten-minute labels strictly before its boundary. Exclude ties and space samples ten minutes apart per regime, expert and direction. Apply two-day half-life decay, a neutral prior of 24 and a 40-sample minimum with effective mass at least 20. Keep the strongest contribution per correlated group. A net opposing weight of 0.20 pauses an entry.
 
-Independently track accepted trade outcomes by source, regime and direction. Below 45% over at least 20 non-overlapping settled outcomes require net support above 0.05. Missing and tie outcomes have no effect. These experimental thresholds can only turn an entry into WAIT. They never invert direction, override an existing gate or modify CatBoost. Each browser starts cold and must remain open to collect observations.
+Independently track accepted trade outcomes by source, regime and direction. Below 45% over at least 20 non-overlapping settled outcomes require net support above 0.05. Missing and tie outcomes have no effect. These experimental thresholds can only turn an entry into WAIT. They never invert direction, override an existing gate or modify CatBoost. Additionally separate entries into 0–19, 20–39 and 40–59 second phases. A phase needs at least 20 non-overlapping outcomes in the same regime, direction, version and decision source and a Wilson upper bound below 50% to veto. Per-version counters coexist with the original journal and cumulative totals. Each browser starts cold and must remain open to collect observations.

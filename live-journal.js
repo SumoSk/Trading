@@ -15,6 +15,9 @@ window.openLiveJournal = async function() {
   function normalize(state){
     state=state||blank();
     if(!Array.isArray(state.pending))state.pending=state.last?.result==='pending'?[state.last]:[];
+    state.versions??={};
+    state.versions[BTC10.VERSION]??={win:0,loss:0,tie:0,missing:0,alwaysHigh:0,alwaysLow:0,
+      groups:{first:{win:0,loss:0,tie:0,missing:0},overlap:{win:0,loss:0,tie:0,missing:0}}};
     if(!state.groups)state.groups={first:{win:0,loss:0,tie:0,missing:0},overlap:{win:0,loss:0,tie:0,missing:0}};
     return state;
   }
@@ -37,11 +40,12 @@ window.openLiveJournal = async function() {
   const memory=new Map(),spans=[1,3,5,10,15];
   memory.training=new Map();
   function remember(row){
+    if(row.evidence?.version!==BTC10.VERSION)return;
     const sample=Adaptive.sample(row);
     if(sample)memory.training.set(sample.t,sample);
     const v=row.evidence?.context?.vector;
     if(!v||!spans.every(h=>Number.isFinite(row.labels[h])))return;
-    memory.set(row.boundary,{t:row.boundary,v,labels:spans.map(h=>row.labels[h])});
+    memory.set(row.boundary,{t:row.sampledAt??row.boundary,end:row.completedAt,v,labels:spans.map(h=>row.labels[h])});
   }
   // Read compact vectors only into memory. Cursor bounds peak memory on iOS.
   const ready=new Promise((resolve,reject)=>{
@@ -71,7 +75,10 @@ window.openLiveJournal = async function() {
           const t=boundary-h*60000,q=store.get(slot(t));
           q.onsuccess=()=>{
             const row=q.result;
-            if(row?.boundary===t&&Math.abs(sampledAt-row.sampledAt-h*60000)<=2000&&row.labels[h]===undefined){row.labels[h]=Math.sign(close-row.close);store.put(row);if(h===10||h===15)complete.push(row);}
+            if(row?.boundary===t&&row.evidence?.version===BTC10.VERSION&&Math.abs(sampledAt-row.sampledAt-h*60000)<=2000&&row.labels[h]===undefined){row.labels[h]=Math.sign(close-row.close);
+              if(h===10)row.labeledAt=sampledAt;
+              if(h===15)row.completedAt=sampledAt;
+              store.put(row);if(h===10||h===15)complete.push(row);}
           };
         }
         tx.oncomplete=()=>{complete.forEach(remember);resolve(false);};tx.onabort=()=>reject(tx.error||Error('Cannot save observations'));
@@ -100,7 +107,7 @@ window.openLiveJournal = async function() {
         mins.put(item);
         if(enter){
           const row={version:BTC10.VERSION,symbol:'BTCUSDT',boundary,time:tick.t,price:tick.p,expires:tick.t+BTC10.HORIZON,
-            group:state.pending.some(r=>r.expires>tick.t)?'overlap':'first',direction:view.action,setup:view.setup,regime:view.regime,evidence:view.evidence,result:'pending'};
+            group:state.pending.some(r=>r.expires>tick.t)?'overlap':'first',direction:view.action,setup:view.setup,regime:view.regime,reason:view.reason,evidence:view.evidence,result:'pending'};
           tx.objectStore('signals').add(row);state.pending.push(row);state.last=row;
         }
         return true;
@@ -115,6 +122,13 @@ window.openLiveJournal = async function() {
         if(state.last?.boundary===entry.boundary)state.last=entry;
         if(entry.group)state.groups[entry.group][result.result]++;
         state[result.result]++;
+        const version=state.versions[entry.version];
+        if(version){
+          version[result.result]++;
+          if(entry.group)version.groups[entry.group][result.result]++;
+          if(result.result==='win'||result.result==='loss')
+            version[result.exit>entry.price?'alwaysHigh':'alwaysLow']++;
+        }
         Adaptive.settlement(state,entry);
         if(result.result==='win'||result.result==='loss'){
           if(result.exit>row.price)state.alwaysHigh++;else state.alwaysLow++;
